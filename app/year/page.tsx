@@ -10,6 +10,7 @@ import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
 import { BrickWall } from '@/components/BrickWall';
+import { HisaabCard } from '@/components/HisaabCard';
 import type { Lang } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -134,6 +135,9 @@ export default async function YearPage({ searchParams }: { searchParams: { phone
 
         <div className="w-[min(92vw,560px)] shrink-0 snap-center">
           <BrickWall bricks={bricks} lang={lang} />
+          <div className="mt-3">
+            <HisaabCard data={{ name, bricks, owed: y.owed, code }} lang={lang} />
+          </div>
         </div>
       </div>
     </PageBody>

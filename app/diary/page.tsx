@@ -11,6 +11,9 @@ import { corroboration } from '@/lib/corroborate';
 import { witnessesFor } from '@/lib/witness';
 import { PhotoButton } from '@/components/PhotoButton';
 import { BrickWall } from '@/components/BrickWall';
+import { HisaabCard } from '@/components/HisaabCard';
+import { verifyChain } from '@/lib/chain';
+import { chainOf } from '@/lib/store/queries';
 import { wallBricks } from '@/lib/year';
 import { WELFARE_DAYS, workDays } from '@/lib/workdays';
 import { addDays } from '@/lib/parser';
@@ -69,6 +72,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   const corr = corroboration(db, s.worker.id);
   const witnesses = witnessesFor(db, s.worker.id);
   const bricks = wallBricks(s.entries, today);
+  const code = verifyChain(chainOf(db, s.worker.id)).code;
   const wd = workDays(s.entries, s.contractors, today, corr);
   const showAll = searchParams.all === '1';
   const cutoff = addDays(today, -RECENT_DAYS);
@@ -186,6 +190,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       </Link>
 
       <BrickWall bricks={bricks} lang={lang} />
+      <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code }} lang={lang} />
 
       {s.drafts.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 rounded-md bg-info-soft px-4 py-3 text-body">

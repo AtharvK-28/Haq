@@ -109,7 +109,7 @@ const SCENES: Scene[] = [
 ];
 
 const PAPERS: Array<[string, string, string]> = [
-  ['/diary', 'Diary', 'The brick wall; 📷 add a photo as proof to any day'],
+  ['/diary', 'Diary', 'The brick wall, the hisaab card; 📷 add a photo as proof to any day'],
   ['/year', 'My year', 'The year in swipeable cards, ending on the brick wall'],
   ['/claim?contractor=c_prakash', 'Labour-office file', 'Everything in one file, with its public anchor'],
   ['/ledger', 'Public ledger', 'Nightly fingerprints; stamp one on Bitcoin'],
