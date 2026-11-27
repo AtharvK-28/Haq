@@ -205,6 +205,7 @@ export type Intent =
   | 'SMS_HELP'
   | 'AGREEMENT'
   | 'YEAR_REVIEW'
+  | 'RECONCILE'
   | 'ASK_PAYDAY'
   | 'UNKNOWN';
 

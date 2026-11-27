@@ -12,6 +12,7 @@ import { festivalOn } from '../festivals';
 import { chaiLine } from '../chai';
 import { matchPayer, parseBankSms } from '../sms';
 import { yearReview } from '../year';
+import { reconcile } from '../reconcile';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
 import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
 import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
@@ -87,7 +88,11 @@ export interface Draft {
 }
 
 /** Questions put to the worker at the start of a call, one at a time. */
-export type PendingAsk = CallAsk | { kind: 'escalate'; contractorId: string; stage: 15 | 30; owed: number; days: number };
+export type PendingAsk =
+  | CallAsk
+  | { kind: 'escalate'; contractorId: string; stage: 15 | 30; owed: number; days: number }
+  /** After "hisaab milao" finds a gap: make the complaint letter? (the question is part of that reply) */
+  | { kind: 'complaint'; contractorId: string };
 
 export interface DialogState {
   mode: Mode;
@@ -868,6 +873,8 @@ function askEffect(state: DialogState, ask: PendingAsk): Effect {
       const vars: ReplyVars = { contractor: c ? savedContractorVar(c) : nameVar(''), total: formatINR(ask.owed), days: ask.days };
       return say(state, ask.stage === 30 ? 'escalate30' : 'escalate15', vars);
     }
+    case 'complaint':
+      return say(state, 'confirmYesNo');
   }
 }
 
@@ -907,6 +914,12 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
     case 'collective':
       effects.push({ type: 'pledge', key: ask.key, yes }, yes ? say(s, 'collectiveYes', { needed: countWord(ask.needed, lang) }) : say(s, 'collectiveNo'));
       break;
+    case 'complaint': {
+      const c = byId(s, ask.contractorId);
+      if (yes && c) effects.push({ type: 'openComplaint', contractorId: c.id }, say(s, 'complaintMade', { contractor: savedContractorVar(c) }));
+      else effects.push(say(s, 'reconcileKept'));
+      break;
+    }
     case 'escalate': {
       const c = byId(s, ask.contractorId);
       effects.push({ type: 'escalate', contractorId: ask.contractorId, stage: ask.stage });
@@ -1094,6 +1107,8 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return addWitness(s, p);
     case 'HOW_TO_ASK':
       return reply(s, askScript(s, p));
+    case 'RECONCILE':
+      return reconcileReply(s, p);
     case 'YEAR_REVIEW': {
       const y = yearReview(s.entries, s.contractors, s.today);
       if (!y.days || !y.top) return reply(s, [say(s, 'yearEmpty')]);
@@ -1350,6 +1365,37 @@ function smsPayment(state: DialogState, text: string): Step {
   // Anything being confirmed now waits its turn; nothing is lost.
   const queued = s.draft ? [s.draft, ...s.queuedDrafts] : s.queuedDrafts;
   return advance({ ...s, draft: d, queuedDrafts: queued, asks: undefined, mode: 'AWAIT_COMMAND' }, pre);
+}
+
+/** "Ramesh bol raha hai sirf 500 baaki hai": his number against the sealed record, day by day. */
+function reconcileReply(state: DialogState, p: ParseResult): Step {
+  const lang = replyLang(state.lang);
+  const c = askedOrMostOwed(state, p);
+  if (c === 'unknown') return reply(state, [unknownContractor(state, p)]);
+  if (!c || p.fields.amount === undefined) return reply(state, [say(state, 'reconcileWho')]);
+  const r = reconcile(state.entries, c.id, p.fields.amount);
+  const contractor = savedContractorVar(c);
+  if (r.diff === 0) return reply(state, [say(state, 'reconcileMatch', { contractor, total: formatINR(r.mine) })]);
+  if (r.diff < 0) return reply(state, [say(state, 'reconcileMore', { contractor, mine: formatINR(r.mine), theirs: formatINR(r.theirs) })]);
+  const item = (d: { date: string; left: number }): Bilingual => {
+    const date = lower(dateVar(state, d.date));
+    const amt = formatINR(d.left);
+    if (lang === 'mr') return { deva: `${date.deva} चे ${amt}`, roman: `${date.roman} che ${amt}` };
+    if (lang === 'en') return { deva: `${date.deva} का ${amt}`, roman: `${amt} for ${date.roman}` };
+    return { deva: `${date.deva} का ${amt}`, roman: `${date.roman} ka ${amt}` };
+  };
+  const shown = r.days.slice(-4);
+  const more = r.days.length - shown.length;
+  let breakdown = joinNames(lang, shown.map(item));
+  if (more > 0) {
+    const extra = lang === 'mr' ? { deva: ` आणि अजून ${more} दिवस`, roman: ` ani ajun ${more} divas` } : lang === 'en' ? { deva: ` और ${more} दिन`, roman: ` and ${more} more days` } : { deva: ` और ${more} दिन`, roman: ` aur ${more} din` };
+    breakdown = { deva: breakdown.deva + extra.deva, roman: breakdown.roman + extra.roman };
+  }
+  const hint = r.missing
+    ? renderReply('hintDays', { dates: joinNames(lang, r.missing.map((d) => lower(dateVar(state, d.date)))) }, lang)
+    : renderReply('hintOther', {}, lang);
+  const s: DialogState = { ...state, mode: 'CONFIRM_ASK', asks: [{ kind: 'complaint', contractorId: c.id }] };
+  return reply(s, [say(s, 'reconcileLess', { contractor, mine: formatINR(r.mine), theirs: formatINR(r.theirs), diff: formatINR(r.diff), breakdown, hint })]);
 }
 
 /** The contractor asked about, or the one owing the most. */

@@ -78,6 +78,9 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "kaun si yojana milegi?" / "welfare board ki yojana"
   if (has('YOJANA') && nums === 0) return 'SCHEMES';
 
+  // "Ramesh bol raha hai sirf 500 baaki hai" / "Ramesh says I'm owed only 500": check his number against the record
+  if (has('BAAKI') && has('CLAIM') && nums > 0 && !has('PROMISE') && !has('KITNA')) return 'RECONCILE';
+
   // "Ramesh ke saath 650 roz pe baat pakki hui, das din ka kaam": an agreement, not a day of work
   if (has('PAKKI') && nums > 0 && !has('MILE') && !has('DIYE')) return 'AGREEMENT';
 

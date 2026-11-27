@@ -15,7 +15,7 @@ export type Keyword =
   | 'PROMISE' | 'WEEKDAY' | 'TOMORROW' | 'NEXT' | 'TAREEKH' | 'ADVANCE' | 'DEDUCT' | 'INJURY'
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
-  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI';
+  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -180,6 +180,8 @@ kw('CHAI', 'चाय chai chaay चहा chaha tea haqkibaat');
 kw('SMS', 'sms एसएमएस मैसेज मेसेज message msg संदेश');
 // "Pakki baat": the wage agreed at hiring
 kw('PAKKI', 'पक्की पक्का पक्कं pakki pakka pakkam deal agreement करार karar');
+// "Ramesh bol raha hai sirf 500 baaki hai": the contractor's own number
+kw('CLAIM', 'कहता कहते कह रहा keh kehta kehte kahta bolta bolte bol rahe raha says said claims सिर्फ़ सिर्फ sirf only म्हणतो म्हणतात म्हणाला mhanto mhanala फक्त fakt fakta');
 // A head count: "paanch log", "पाच जण", "five people"
 kw('LOG', 'लोग log जण jan जणं people log men');
 // "Ramesh se kaise baat karun?", "paise kaise maangun?"

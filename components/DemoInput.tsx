@@ -46,6 +46,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'bank ka SMS aaya',
     'mera saal',
     'Ramesh ke saath 700 roz pe baat pakki hui, das din ka kaam',
+    'Ramesh bol raha hai sirf 650 baaki hai',
   ],
   mr: [
     'आज रमेश ठेकेदाराकडे काम केलं साडे सहाशे ठरले दोनशे मिळाले',
@@ -72,6 +73,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'चहा ब्रेक',
     'माझं वर्ष',
     'रमेशसोबत रोज साडेसहाशे पक्की बोलणी झाली, दहा दिवसांचं काम',
+    'रमेश म्हणतो फक्त पाचशे बाकी',
   ],
   en: [
     'I worked for Ramesh at Borivali site, 650 agreed, 200 received',
@@ -100,6 +102,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'tea break',
     'my year',
     'deal with Ramesh 650 a day for 10 days',
+    'Ramesh says I am owed only 650',
   ],
 };
 

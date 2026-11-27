@@ -109,6 +109,11 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     const amount = firstNumber();
     if (amount !== undefined) fields.amount = amount;
   }
+  if (intent === 'RECONCILE') {
+    resolveContractor(false);
+    const n = firstNumber();
+    if (n !== undefined) fields.amount = n;
+  }
   if (intent === 'AGREEMENT') {
     const site = extractPlace(tokens, ctx.contractors);
     if (site) {
