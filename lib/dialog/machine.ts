@@ -1,0 +1,1750 @@
+// Conversation state machine (TRD §7). Pure reducer: (state, event) → {state, effects}.
+// No browser or Node APIs; ids and timestamps come from the events.
+
+import type {
+  CallAsk, Contractor, Entry, Intent, ParseContext, ParseResult, Payday, Slot, Worker, Expectation,
+  ParseFields, CorrectableField, Lang, Period,
+} from '../types';
+import type { ContractorReport, RateReport } from '../insights';
+import { escalationDue } from '../escalation';
+import { paydaySoon } from '../payday';
+import { festivalOn } from '../festivals';
+import { chaiLine } from '../chai';
+import { matchPayer, parseBankSms } from '../sms';
+import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
+import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
+import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
+import { workDays } from '../workdays';
+import {
+  checkExtra, countWord, dateWord, dueWord, joinNames, weekdayWord, periodWord, renderReply, replyLang, sitePlace, withContractor, workExtra,
+  type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars,
+} from './replies';
+
+export type Mode =
+  | 'IDLE'
+  | 'ONBOARDING'
+  | 'AWAIT_COMMAND'
+  | 'ASK_FIELD'
+  | 'CONFIRM_CONTRACTOR'
+  | 'CONFIRM_SANITY'
+  | 'CONFIRMING'
+  | 'ASK_WHAT_WRONG'
+  | 'CONFIRM_UNDO'
+  /** "Ramesh ne shanivar tak dene ka vaada kiya tha. Paise mile?" */
+  | 'CONFIRM_PROMISE'
+  /** "Kal ka 650 nahi 600 tha": changing an entry that is already saved. */
+  | 'CONFIRM_FIX'
+  /** A question asked at the start of a call: witness, escalation, or "sab milke". */
+  | 'CONFIRM_ASK'
+  | 'ASK_PIN'
+  | 'CHECKING_PIN'
+  | 'NEW_PIN'
+  | 'NEW_PIN_CONFIRM'
+  | 'ENDED';
+
+/** What a spoken entry can become. no-work days and broken promises are saved without a draft. */
+export type DraftKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident';
+const DRAFT_KINDS: DraftKind[] = ['work', 'payment', 'promise', 'deduction', 'incident'];
+const KIND_OF: Partial<Record<Intent, DraftKind>> = {
+  LOG_WORK: 'work', LOG_PAYMENT: 'payment', PROMISE: 'promise', DEDUCTION: 'deduction', INCIDENT: 'incident',
+};
+
+export interface Draft {
+  id?: string;
+  kind: DraftKind;
+  /** For multi-day work: the last day. For a promise: the day it was made. */
+  date: string;
+  /** Consecutive days of work ending on `date` (default 1). */
+  days?: number;
+  contractor?: string;
+  contractorDeva?: string;
+  contractorId?: string;
+  /** resolved: saved contractor · ask: fuzzy candidate to confirm · new: unconfirmed new · newConfirmed */
+  contractorStatus?: 'resolved' | 'ask' | 'new' | 'newConfirmed';
+  candidateId?: string;
+  site?: string;
+  siteDeva?: string;
+  /** Work: agreed wage per day, without overtime. */
+  agreed?: number;
+  /** Total received in this draft (all days). */
+  paid?: number;
+  /** Payment: an advance. Work: half day, overtime money and hours. */
+  advance?: boolean;
+  /** Payment read from a bank SMS, and its reference. */
+  bank?: boolean;
+  bankRef?: string;
+  half?: boolean;
+  overtime?: number;
+  hours?: number;
+  /** Promise / deduction. */
+  amount?: number;
+  dueDate?: string;
+  /** Work said by a gang leader: crew members to offer the day to. */
+  crew?: string[];
+  transcript: string;
+  sanityOk?: boolean;
+}
+
+/** Questions put to the worker at the start of a call, one at a time. */
+export type PendingAsk = CallAsk | { kind: 'escalate'; contractorId: string; stage: 15 | 30; owed: number; days: number };
+
+export interface DialogState {
+  mode: Mode;
+  phone: string;
+  today: string;
+  lang: Lang;
+  worker: Worker | null;
+  contractors: Contractor[];
+  entries: Entry[];
+  draft: Draft | null;
+  askField?: Slot;
+  slotMode: boolean;
+  failCount: number;
+  lastIntent?: Intent;
+  queuedDrafts: Draft[];
+  /** The last meaningful replies, for "phir se boliye". */
+  lastSpoken: Effect[];
+  /** CONFIRM_UNDO: the saved entries that would be cancelled. */
+  undoIds?: string[];
+  /** CONFIRM_PROMISE: the promise being asked about. */
+  promiseId?: string;
+  /** CONFIRM_FIX: the saved entry and the new value. */
+  fix?: { id: string; field: 'agreed' | 'paid'; to: number };
+  /** CONFIRM_ASK: the questions still to put (the first is being asked). */
+  asks?: PendingAsk[];
+  /** The legal minimum day wage on this server (₹), if known. */
+  minWage?: number;
+  /** Said once per call, after the first save below the minimum. */
+  minWageWarned?: boolean;
+  /** Contractor id → the weekday they usually pay (learned on the server). */
+  paydays?: Record<string, Payday>;
+  /** "Chai break" asked again in the same call gives the next line. */
+  chaiCount?: number;
+  /** NEW_PIN_CONFIRM: the first PIN said, waiting to be repeated. Never spoken or shown. */
+  pendingPin?: string;
+}
+
+export type DialogEvent =
+  | {
+      type: 'START';
+      phone: string;
+      today: string;
+      lang?: Lang;
+      worker: Worker | null;
+      contractors: Contractor[];
+      entries: Entry[];
+      drafts: Entry[];
+      /** The worker has a voice PIN and this session hasn't unlocked yet: data arrives later. */
+      locked?: boolean;
+      /** Questions from the server: co-workers asking for a witness, collective complaints. */
+      asks?: CallAsk[];
+      minWage?: number;
+      paydays?: Record<string, Payday>;
+    }
+  | { type: 'UNLOCKED'; contractors: Contractor[]; entries: Entry[]; drafts: Entry[]; asks?: CallAsk[] }
+  /** Answers the server works out across workers (only from those who share). */
+  | { type: 'CONTRACTOR_REPORT'; report: ContractorReport }
+  | { type: 'RATE_REPORT'; report: RateReport }
+  | { type: 'WITNESS_RESULT'; ok: boolean; name: string; nameDeva?: string; date: string }
+  | { type: 'CREW_RESULT'; found: Array<{ name: string; nameDeva?: string }>; missing: string[] }
+  /** "Paisa aaya": a bank/UPI credit SMS the worker shared or pasted. */
+  | { type: 'SMS'; text: string; now: string }
+  | { type: 'PIN_REJECTED'; lockedOut: boolean }
+  /** The server found co-workers who recorded the same day at the same site. */
+  | { type: 'CORROBORATED'; count: number }
+  | { type: 'UTTERANCE'; text: string; confidence?: number; parse?: ParseResult; now: string }
+  | { type: 'BUTTON'; value: 'yes' | 'no'; now: string }
+  | { type: 'SILENCE'; seconds: number; now: string }
+  | { type: 'SET_LANG'; lang: Lang }
+  | { type: 'HANGUP'; now: string };
+
+export type Effect =
+  | { type: 'speak'; key: ReplyKey; text: Bilingual; lang: ReplyLang }
+  | { type: 'listen' }
+  /** quiet: a correction of a day already announced, so co-worker corroboration is not said again. */
+  | { type: 'saveEntry'; entry: Entry; contractor?: Contractor; quiet?: boolean }
+  | { type: 'saveDraft'; draft: Entry }
+  | { type: 'deleteDraft'; id: string }
+  | { type: 'createWorker'; worker: Worker }
+  | { type: 'openRecord'; contractorId?: string }
+  | { type: 'openComplaint'; contractorId: string }
+  | { type: 'openStatement' }
+  | { type: 'setUnionShare'; share: boolean }
+  /** "Marathi mein bolo": switch the app's language (settings, voice and recognition). */
+  | { type: 'setLang'; lang: Lang }
+  | { type: 'checkContractor'; name: string }
+  /** Show the place to paste a bank SMS. */
+  | { type: 'openSms' }
+  | { type: 'askRate'; site?: string }
+  | { type: 'openHomeNote' }
+  | { type: 'openClaim'; contractorId: string }
+  | { type: 'requestWitness'; entryId: string; name: string; nameDeva?: string; date: string }
+  | { type: 'answerWitness'; id: string; yes: boolean }
+  /** A gang leader's day: offer it to each named crew member (on their own next call). */
+  | { type: 'requestCrew'; entryId: string; names: string[] }
+  | { type: 'answerCrew'; id: string; yes: boolean }
+  | { type: 'pledge'; key: string; yes: boolean }
+  | { type: 'escalate'; contractorId: string; stage: number }
+  /** Check a spoken PIN with the server; it answers with UNLOCKED or PIN_REJECTED. */
+  | { type: 'unlock'; pin: string }
+  | { type: 'setPin'; pin: string }
+  | { type: 'endSession' };
+
+export interface Step {
+  state: DialogState;
+  effects: Effect[];
+  /** Internal: a retry prompt, not worth repeating on "phir se". */
+  retry?: boolean;
+}
+
+export const SILENCE_NUDGE_S = 6;
+export const SILENCE_END_S = 15;
+const MIN_ASR_CONFIDENCE = 0.5;
+const READ_DEFAULT = 3;
+
+export function initialState(): DialogState {
+  return {
+    mode: 'IDLE', phone: '', today: '1970-01-01', lang: 'hi', worker: null, contractors: [], entries: [],
+    draft: null, slotMode: false, failCount: 0, queuedDrafts: [], lastSpoken: [],
+  };
+}
+
+// ───────────────────────── helpers ─────────────────────────
+
+function say(s: DialogState, key: ReplyKey, vars: ReplyVars = {}): Effect {
+  const lang = replyLang(s.lang);
+  return { type: 'speak', key, text: renderReply(key, vars, lang), lang };
+}
+const LISTEN: Effect = { type: 'listen' };
+
+function byId(state: DialogState, id: string | undefined): Contractor | undefined {
+  return id ? state.contractors.find((c) => c.id === id) : undefined;
+}
+
+function contractorVar(state: DialogState, d: Draft): Bilingual {
+  const saved = byId(state, d.contractorId);
+  const name = saved?.name ?? d.contractor ?? '';
+  return { roman: name, deva: d.contractorDeva ?? devaName(name, saved?.aliases) };
+}
+
+function savedContractorVar(c: Contractor): Bilingual {
+  return { roman: c.name, deva: devaName(c.name, c.aliases) };
+}
+
+function entryContractorVar(state: DialogState, e: Entry): Bilingual {
+  const c = byId(state, e.contractorId);
+  if (c) return savedContractorVar(c);
+  const name = e.contractorName ?? '';
+  return { roman: name, deva: devaName(name) };
+}
+
+function placeVar(site: string, deva?: string): Bilingual {
+  return { roman: site, deva: deva ?? (hasDevanagari(site) ? site : romanToDeva(site)) };
+}
+
+function dateVar(state: DialogState, date: string): Bilingual {
+  return dateWord(date, state.today, addDays(state.today, -1), addDays(state.today, -2), replyLang(state.lang));
+}
+
+/** For a date in the middle of a sentence: "...likh liya ki aaj kaam nahi mila". */
+function lower(b: Bilingual): Bilingual {
+  return { deva: b.deva, roman: b.roman.charAt(0).toLowerCase() + b.roman.slice(1) };
+}
+
+/** A promise's day: "कल/शनिवार" if still ahead, "कल/24 नवंबर" if it has passed. */
+function dueVar(state: DialogState, date: string): Bilingual {
+  return date > state.today ? dueWord(date, state.today, replyLang(state.lang)) : lower(dateVar(state, date));
+}
+
+function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'x';
+}
+
+function stamp(now: string): string {
+  return now.replace(/\D/g, '').slice(0, 17);
+}
+
+function daysOf(d: Draft): number {
+  return d.kind === 'work' ? Math.min(MAX_DAYS, Math.max(1, d.days ?? 1)) : 1;
+}
+
+function isDraftKind(k: string): k is DraftKind {
+  return (DRAFT_KINDS as string[]).includes(k);
+}
+
+/** Newest first: by date, then by when it was said. */
+function newestFirst(a: Entry, b: Entry): number {
+  return b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+}
+
+export function expectationFor(state: DialogState): Expectation | undefined {
+  switch (state.mode) {
+    case 'ONBOARDING': return 'name';
+    case 'ASK_FIELD': return state.askField;
+    case 'CONFIRMING':
+    case 'CONFIRM_CONTRACTOR':
+    case 'CONFIRM_SANITY':
+    case 'CONFIRM_UNDO':
+    case 'CONFIRM_PROMISE':
+    case 'CONFIRM_FIX':
+    case 'CONFIRM_ASK': return 'confirm';
+    case 'ASK_WHAT_WRONG': return 'correction';
+    case 'ASK_PIN':
+    case 'NEW_PIN':
+    case 'NEW_PIN_CONFIRM': return 'pin';
+    default: return undefined;
+  }
+}
+
+/** While a PIN is being said, captions must hide it and nothing may go to an LLM. */
+export function isPinMode(state: DialogState): boolean {
+  return state.mode === 'ASK_PIN' || state.mode === 'NEW_PIN' || state.mode === 'NEW_PIN_CONFIRM' || state.mode === 'CHECKING_PIN';
+}
+
+/** Context the parser (rules or LLM) needs for the current turn. */
+export function parseContext(state: DialogState): ParseContext {
+  const d = state.draft;
+  return {
+    contractors: state.contractors,
+    today: state.today,
+    expect: expectationFor(state),
+    onboarding: state.mode === 'ONBOARDING',
+    draft: d ? { kind: d.kind, contractor: d.contractor, site: d.site, date: d.date, agreed: d.agreed, paid: d.paid, days: d.days } : undefined,
+  };
+}
+
+/** Apply a parsed contractor name + fuzzy match to a draft. */
+function setContractor(state: DialogState, d: Draft, name: string, match: ParseResult['match'], deva?: string): Draft {
+  const m = match ?? matchContractor(name, state.contractors);
+  const next: Draft = { ...d, contractor: name, contractorDeva: deva, contractorId: undefined, candidateId: undefined };
+  if (m.status === 'auto' && m.id) {
+    const c = byId(state, m.id);
+    next.contractorId = m.id;
+    next.contractor = c?.name ?? name;
+    next.contractorDeva = deva ?? (c ? devaName(c.name, c.aliases) : undefined);
+    next.contractorStatus = 'resolved';
+  } else if (m.status === 'ask' && m.id) {
+    next.candidateId = m.id;
+    next.contractorStatus = 'ask';
+  } else {
+    next.contractorStatus = 'new';
+  }
+  return next;
+}
+
+function fillDefaultSite(state: DialogState, d: Draft): Draft {
+  if (d.kind !== 'work' || d.site) return d;
+  const c = byId(state, d.contractorId);
+  return c?.defaultSite ? { ...d, site: c.defaultSite, siteDeva: undefined } : d;
+}
+
+/** Merge whatever the worker just said into the draft. */
+function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
+  let next: Draft = { ...d, sanityOk: false };
+  const f = p.fields;
+  if (f.contractor) next = setContractor(state, next, f.contractor, p.match, p.deva?.contractor);
+  if (f.site) {
+    next.site = f.site;
+    next.siteDeva = p.deva?.site;
+  }
+  if (next.kind === 'work') {
+    if (f.days) next.days = f.days;
+    if (f.agreed !== undefined) next.agreed = f.agreed;
+    if (f.half) next.half = true;
+    if (f.overtime !== undefined) next.overtime = f.overtime;
+    if (f.hours !== undefined) next.hours = f.hours;
+    if (f.crew?.length) next.crew = f.crew;
+  }
+  if (f.paid !== undefined && (next.kind === 'work' || next.kind === 'payment')) next.paid = f.paidPerDay ? f.paid * daysOf(next) : f.paid;
+  if (f.advance && next.kind === 'payment') next.advance = true;
+  if (f.amount !== undefined && (next.kind === 'promise' || next.kind === 'deduction')) next.amount = f.amount;
+  if (f.dueDate && next.kind === 'promise') next.dueDate = f.dueDate;
+  if (f.date && f.date !== state.today && next.kind !== 'promise') next.date = f.date;
+  return next;
+}
+
+function draftFromParse(state: DialogState, p: ParseResult, text: string): Draft {
+  const kind = KIND_OF[p.intent] ?? 'work';
+  const base: Draft = { kind, date: state.today, transcript: text };
+  const d = mergeFields(state, base, p);
+  if (kind !== 'promise') d.date = p.fields.date ?? state.today;
+  return d;
+}
+
+function applyCorrection(state: DialogState, d: Draft, c: NonNullable<ParseFields['correction']>): Draft {
+  const next: Draft = { ...d, sanityOk: false };
+  const field: CorrectableField = c.field;
+  const note = d.kind === 'promise' || d.kind === 'deduction';
+  if ((field === 'agreed' || field === 'paid') && typeof c.to === 'number' && note) next.amount = c.to;
+  else if (field === 'agreed' && typeof c.to === 'number') next.agreed = c.to;
+  else if (field === 'paid' && typeof c.to === 'number') next.paid = c.to;
+  else if (field === 'site') {
+    next.site = String(c.to);
+    next.siteDeva = undefined;
+  } else if (field === 'date') next.date = String(c.to);
+  else if (field === 'contractor') return setContractor(state, next, String(c.to), undefined);
+  return next;
+}
+
+/** The worker's usual day wage (for this contractor if known), from full days already saved. */
+function usualWage(state: DialogState, contractorId: string | undefined): number | undefined {
+  const full = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.half && !e.overtime);
+  const mine = full.filter((e) => e.contractorId === contractorId);
+  return median((mine.length ? mine : full).map((e) => e.agreed));
+}
+
+export function sanityIssue(state: DialogState, d: Draft): Effect | null {
+  if (d.kind !== 'work' || d.agreed === undefined || d.paid === undefined) return null;
+  const n = daysOf(d);
+  const ot = d.overtime ?? 0;
+  const total = d.agreed * n + ot;
+  const agreed = formatNum(d.agreed);
+  if (d.paid > total) return say(state, 'suspiciousPaid', { agreed: formatNum(total), paid: formatNum(d.paid) });
+  const past = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0).map((e) => e.agreed);
+  const med = median(past);
+  if (d.agreed > 5000 || (med !== undefined && d.agreed > 3 * med)) return say(state, 'suspiciousHigh', { agreed });
+  // Overtime on its own ("2 ghante overtime, 150") has no day wage.
+  if (d.agreed < 50 && !(d.agreed === 0 && ot > 0)) return say(state, 'suspiciousLow', { agreed });
+  return null;
+}
+
+function currentBalance(state: DialogState, contractorId: string | undefined): number {
+  return contractorId ? balanceFor(state.entries, contractorId).balance : 0;
+}
+
+function readBack(state: DialogState, d: Draft): Effect {
+  const lang = replyLang(state.lang);
+  const contractor = contractorVar(state, d);
+  const date = dateVar(state, d.date);
+  const paid = d.paid ?? 0;
+  switch (d.kind) {
+    case 'payment': {
+      if (d.advance) return say(state, 'confirmAdvance', { date, contractor, paid: formatNum(paid) });
+      const after = currentBalance(state, d.contractorId) - paid;
+      if (after < 0) {
+        // More than is owed: never read out a negative balance.
+        const prefix: Bilingual = !d.bank
+          ? { deva: '', roman: '' }
+          : lang === 'mr'
+            ? { deva: 'बँक SMS नुसार: ', roman: 'Bank SMS nusar: ' }
+            : lang === 'en'
+              ? { deva: 'बैंक SMS से: ', roman: 'From the bank SMS: ' }
+              : { deva: 'बैंक SMS से: ', roman: 'Bank SMS se: ' };
+        return say(state, 'confirmPaymentExtra', { prefix, date: d.bank ? lower(date) : date, contractor, paid: formatNum(paid), extra: formatINR(-after) });
+      }
+      return say(state, d.bank ? 'confirmPaymentBank' : 'confirmPayment', { date, contractor, paid: formatNum(paid), balance: formatINR(after) });
+    }
+    case 'promise': {
+      const due = dueVar(state, d.dueDate ?? state.today);
+      if (d.amount === undefined) return say(state, 'confirmPromiseNoAmount', { contractor, due });
+      return say(state, 'confirmPromise', { contractor, due, amount: formatINR(d.amount) });
+    }
+    case 'deduction':
+      return say(state, 'confirmDeduction', { date, contractor, amount: formatINR(d.amount ?? 0) });
+    case 'incident':
+      if (!d.site) return say(state, 'confirmIncidentNoSite', { date, contractor });
+      return say(state, 'confirmIncident', { date, contractor, site: placeVar(d.site, d.siteDeva) });
+    case 'work':
+      break;
+  }
+  const agreed = d.agreed ?? 0;
+  const ot = d.overtime ?? 0;
+  const extra = workExtra(lang, { half: d.half, overtime: d.overtime, hours: d.hours });
+  const n = daysOf(d);
+  if (n > 1) {
+    return say(state, 'confirmWorkMulti', {
+      days: countWord(n, lang),
+      from: dateVar(state, addDays(d.date, -(n - 1))),
+      to: date,
+      contractor,
+      place: sitePlace(d.site ? placeVar(d.site, d.siteDeva) : undefined, lang),
+      extra,
+      agreed: formatNum(agreed),
+      total: formatINR(agreed * n + ot),
+      paid: formatNum(paid),
+      balance: formatNum(agreed * n + ot - paid),
+    });
+  }
+  const day = agreed + ot;
+  const vars: ReplyVars = { date, contractor, extra, agreed: formatNum(day), paid: formatNum(paid), balance: formatNum(day - paid) };
+  if (!d.site) return say(state, 'confirmWorkNoSite', vars);
+  return say(state, 'confirmWork', { ...vars, site: placeVar(d.site, d.siteDeva) });
+}
+
+const CONTRACTOR_QUESTION: Record<DraftKind, ReplyKey> = {
+  work: 'askContractor',
+  payment: 'askContractorPayment',
+  promise: 'askContractorPromise',
+  deduction: 'askContractorDeduction',
+  incident: 'askContractorIncident',
+};
+
+function fieldQuestion(s: DialogState, d: Draft, f: Slot): Effect {
+  switch (f) {
+    case 'contractor': return say(s, CONTRACTOR_QUESTION[d.kind]);
+    case 'agreed': return say(s, 'askAgreed');
+    case 'due': return say(s, 'askDueDate');
+    case 'amount': return say(s, 'askDeductionAmount');
+    case 'paid': return say(s, d.kind === 'payment' ? 'askPaymentAmount' : 'askPaid');
+  }
+}
+
+function slotValue(d: Draft, f: Slot): unknown {
+  if (f === 'due') return d.dueDate;
+  return d[f];
+}
+
+/** Decide what to ask next for the current draft. */
+function advance(state: DialogState, pre: Effect[] = []): Step {
+  const d0 = state.draft;
+  if (!d0) return { state: { ...state, mode: 'AWAIT_COMMAND' }, effects: [...pre, LISTEN] };
+  let d = fillDefaultSite(state, d0);
+  const s0: DialogState = { ...state, draft: d, askField: undefined };
+  const ask = (f: Slot): Step => ({ state: { ...s0, draft: d, mode: 'ASK_FIELD', askField: f }, effects: [...pre, fieldQuestion(s0, d, f), LISTEN] });
+
+  if (!d.contractor) return ask('contractor');
+  if (d.contractorStatus === 'ask') {
+    const c = byId(s0, d.candidateId);
+    if (c) {
+      const q = c.defaultSite
+        ? say(s0, 'fuzzyContractor', { contractor: savedContractorVar(c), site: placeVar(c.defaultSite) })
+        : say(s0, 'fuzzyContractorNoSite', { contractor: savedContractorVar(c) });
+      return { state: { ...s0, mode: 'CONFIRM_CONTRACTOR' }, effects: [...pre, q, LISTEN] };
+    }
+  }
+  if (d.contractorStatus === 'new' || (d.contractorStatus === 'ask' && !byId(s0, d.candidateId))) {
+    return {
+      state: { ...s0, draft: { ...d, contractorStatus: 'new' }, mode: 'CONFIRM_CONTRACTOR' },
+      effects: [...pre, say(s0, 'newContractor', { contractor: contractorVar(s0, d) }), LISTEN],
+    };
+  }
+  if (d.kind === 'promise' && !d.dueDate) return ask('due');
+  if (d.kind === 'deduction' && d.amount === undefined) return ask('amount');
+  if (d.kind === 'work') {
+    // "Aadha din": half the usual wage, read back so the worker can correct it.
+    if (d.half && d.agreed === undefined) {
+      const usual = usualWage(s0, d.contractorId);
+      if (usual) d = { ...d, agreed: Math.round(usual / 2) };
+    }
+    if (d.agreed === undefined) return ask('agreed');
+  }
+  if ((d.kind === 'work' || d.kind === 'payment') && d.paid === undefined) return ask('paid');
+  const s: DialogState = { ...s0, draft: d };
+  if (!d.sanityOk) {
+    const issue = sanityIssue(s, d);
+    if (issue) return { state: { ...s, mode: 'CONFIRM_SANITY' }, effects: [...pre, issue, LISTEN] };
+  }
+  return { state: { ...s, mode: 'CONFIRMING' }, effects: [...pre, readBack(s, d), LISTEN] };
+}
+
+/** Facts that only some kinds carry, copied onto a saved entry or draft. */
+function extras(d: Draft): Partial<Entry> {
+  const out: Partial<Entry> = {};
+  if (d.kind === 'payment' && d.advance) out.advance = true;
+  if (d.kind === 'payment' && d.bank) {
+    out.bank = true;
+    if (d.bankRef) out.bankRef = d.bankRef;
+  }
+  if (d.kind === 'work') {
+    if (d.half) out.half = true;
+    if (d.overtime !== undefined) out.overtime = d.overtime;
+    if (d.hours !== undefined) out.hours = d.hours;
+  }
+  if ((d.kind === 'promise' || d.kind === 'deduction') && d.amount !== undefined) out.amount = d.amount;
+  if (d.kind === 'promise' && d.dueDate) out.dueDate = d.dueDate;
+  return out;
+}
+
+function draftToEntry(state: DialogState, d: Draft, now: string): Entry {
+  const missing: Slot[] = [];
+  const money = d.kind === 'work' || d.kind === 'payment';
+  if (!d.contractor) missing.push('contractor');
+  if (d.kind === 'work' && d.agreed === undefined) missing.push('agreed');
+  if (money && d.paid === undefined) missing.push('paid');
+  if (d.kind === 'promise' && !d.dueDate) missing.push('due');
+  if (d.kind === 'deduction' && d.amount === undefined) missing.push('amount');
+  const entry: Entry = {
+    id: d.id ?? `d_${stamp(now)}`,
+    workerId: state.worker?.id ?? '',
+    contractorId: d.contractorId ?? '',
+    kind: d.kind,
+    date: d.date,
+    // Saved entries carry overtime inside `agreed`, so a draft does too.
+    agreed: d.kind === 'work' ? (d.agreed ?? 0) + (d.overtime ?? 0) : 0,
+    paid: money ? d.paid ?? 0 : 0,
+    transcript: d.transcript,
+    confirmed: false,
+    createdAt: now,
+    ...extras(d),
+  };
+  if (d.site) entry.site = d.site;
+  if (daysOf(d) > 1) entry.days = daysOf(d);
+  if (!d.contractorId && d.contractor) entry.contractorName = d.contractor;
+  if (missing.length) entry.missing = missing;
+  return entry;
+}
+
+export function entryToDraft(state: DialogState, e: Entry): Draft {
+  const saved = byId(state, e.contractorId);
+  const missing = e.missing ?? [];
+  const kind: DraftKind = isDraftKind(e.kind) ? e.kind : 'work';
+  const d: Draft = {
+    id: e.id,
+    kind,
+    date: e.date,
+    transcript: e.transcript,
+    site: e.site,
+    agreed: kind === 'work' && !missing.includes('agreed') ? e.agreed - (e.overtime ?? 0) : undefined,
+    paid: (kind === 'work' || kind === 'payment') && !missing.includes('paid') ? e.paid : undefined,
+  };
+  if (e.days && e.days > 1) d.days = e.days;
+  if (e.advance) d.advance = true;
+  if (e.half) d.half = true;
+  if (e.overtime !== undefined) d.overtime = e.overtime;
+  if (e.hours !== undefined) d.hours = e.hours;
+  if (e.amount !== undefined) d.amount = e.amount;
+  if (e.dueDate) d.dueDate = e.dueDate;
+  if (saved) {
+    d.contractor = saved.name;
+    d.contractorId = saved.id;
+    d.contractorStatus = 'resolved';
+  } else if (e.contractorName) {
+    d.contractor = e.contractorName;
+    d.contractorStatus = 'new';
+  }
+  return d;
+}
+
+/** One spoken line about saved entries (a multi-day save is one line). */
+function entryLine(state: DialogState, group: Entry[]): { key: ReplyKey; vars: ReplyVars } {
+  const first = group[0];
+  const last = group[group.length - 1];
+  const contractor = entryContractorVar(state, first);
+  const date: Bilingual =
+    group.length > 1
+      ? { deva: `${dateVar(state, first.date).deva}–${dateVar(state, last.date).deva}`, roman: `${dateVar(state, first.date).roman}–${dateVar(state, last.date).roman}` }
+      : dateVar(state, first.date);
+  const sum = (k: 'agreed' | 'paid') => formatNum(group.reduce((s, e) => s + e[k], 0));
+  switch (first.kind) {
+    case 'payment': return { key: first.advance ? 'lineAdvance' : 'linePayment', vars: { date, contractor, paid: sum('paid') } };
+    case 'promise': return { key: 'linePromise', vars: { contractor, due: dueVar(state, first.dueDate ?? first.date) } };
+    case 'broken': return { key: 'lineBroken', vars: { date, contractor } };
+    case 'deduction': return { key: 'lineDeduction', vars: { date, contractor, amount: formatNum(first.amount ?? 0) } };
+    case 'incident': return { key: 'lineIncident', vars: { date, contractor } };
+    case 'nowork': return { key: 'lineNoWork', vars: { date } };
+    case 'photo': return { key: 'linePhoto', vars: { date } };
+    default: return { key: 'lineWork', vars: { date, contractor, agreed: sum('agreed'), paid: sum('paid') } };
+  }
+}
+
+function lineText(state: DialogState, group: Entry[]): Bilingual {
+  const { key, vars } = entryLine(state, group);
+  return renderReply(key, vars, replyLang(state.lang));
+}
+
+/** Promises whose day has come and that nothing has settled yet (a payment, a new promise, or "nahi"). */
+export function duePromises(entries: Entry[], today: string): Entry[] {
+  const active = activeEntries(entries);
+  return active
+    .filter((p) => p.kind === 'promise' && p.dueDate && p.dueDate <= today)
+    .filter(
+      (p) =>
+        !active.some(
+          (x) =>
+            (x.kind === 'broken' && x.promiseId === p.id) ||
+            (x.contractorId === p.contractorId && x.createdAt > p.createdAt && (x.paid > 0 || x.kind === 'promise')),
+        ),
+    )
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+}
+
+// ───────────────────────── reducer ─────────────────────────
+
+export function reduce(state: DialogState, ev: DialogEvent): Step {
+  const step = route(state, ev);
+  // Remember what was said, so "phir se boliye" can repeat it (but not retry prompts).
+  const spoken = step.effects.filter((e) => e.type === 'speak');
+  if (spoken.length && !step.retry) step.state = { ...step.state, lastSpoken: spoken };
+  return { state: step.state, effects: step.effects };
+}
+
+function route(state: DialogState, ev: DialogEvent): Step {
+  switch (ev.type) {
+    case 'START':
+      return start(ev);
+    case 'UTTERANCE':
+      return utterance(state, ev.text, ev.confidence, ev.parse, ev.now);
+    case 'BUTTON':
+      return utterance(state, ev.value === 'yes' ? 'haan' : 'nahi', 1, undefined, ev.now);
+    case 'SILENCE':
+      return silence(state, ev.seconds, ev.now);
+    case 'SET_LANG':
+      return { state: { ...state, lang: ev.lang }, effects: [] };
+    case 'UNLOCKED': {
+      if (state.mode !== 'CHECKING_PIN' || !state.worker) return { state, effects: [] };
+      const s: DialogState = { ...state, contractors: ev.contractors, entries: ev.entries, failCount: 0 };
+      return welcome(s, ev.drafts, ev.asks);
+    }
+    case 'CONTRACTOR_REPORT':
+      if (!listening(state)) return { state, effects: [] };
+      return reply(state, contractorReply(state, ev.report));
+    case 'RATE_REPORT':
+      if (!listening(state)) return { state, effects: [] };
+      return reply(state, rateReply(state, ev.report));
+    case 'SMS':
+      return smsPayment(state, ev.text);
+    case 'CREW_RESULT': {
+      if (!listening(state)) return { state, effects: [] };
+      const lang = replyLang(state.lang);
+      const out: Effect[] = [];
+      if (ev.found.length) out.push(say(state, 'crewAsked', { names: joinNames(lang, ev.found.map((n) => nameVar(n.name, n.nameDeva))) }));
+      if (ev.missing.length) out.push(say(state, 'crewMissing', { names: joinNames(lang, ev.missing.map((n) => nameVar(n))) }));
+      // An aside after "likh liya": "phir se" still repeats the save.
+      return out.length ? { state, effects: [...out, LISTEN], retry: true } : { state, effects: [] };
+    }
+    case 'WITNESS_RESULT': {
+      if (!listening(state)) return { state, effects: [] };
+      const name: Bilingual = { roman: ev.name, deva: ev.nameDeva ?? devaName(ev.name) };
+      if (!ev.ok) return reply(state, [say(state, 'witnessUnknown', { name })]);
+      return reply(state, [say(state, 'witnessAsked', { name, date: lower(dateVar(state, ev.date)) })]);
+    }
+    case 'CORROBORATED': {
+      if (ev.count <= 0 || state.mode === 'IDLE' || state.mode === 'ENDED' || isPinMode(state)) return { state, effects: [] };
+      // retry: an aside, so "phir se boliye" still repeats the save confirmation.
+      return { state, effects: [say(state, 'corroborated', { count: countWord(ev.count, replyLang(state.lang)) }), LISTEN], retry: true };
+    }
+    case 'PIN_REJECTED': {
+      if (state.mode !== 'CHECKING_PIN') return { state, effects: [] };
+      if (ev.lockedOut) {
+        return { state: { ...state, mode: 'ENDED' }, effects: [say(state, 'pinLocked'), { type: 'endSession' }] };
+      }
+      const s: DialogState = { ...state, mode: 'ASK_PIN' };
+      return { state: s, effects: [say(s, 'pinWrong'), LISTEN], retry: true };
+    }
+    case 'HANGUP':
+      return hangup(state, ev.now, 'draftKept');
+  }
+}
+
+function start(ev: Extract<DialogEvent, { type: 'START' }>): Step {
+  const base: DialogState = {
+    ...initialState(),
+    phone: ev.phone,
+    today: ev.today,
+    lang: ev.lang ?? ev.worker?.lang ?? 'hi',
+    worker: ev.worker,
+    contractors: ev.contractors,
+    entries: ev.entries,
+    minWage: ev.minWage,
+    paydays: ev.paydays,
+  };
+  if (!ev.worker) return { state: { ...base, mode: 'ONBOARDING' }, effects: [say(base, 'askName'), LISTEN] };
+  if (ev.locked) {
+    return { state: { ...base, mode: 'ASK_PIN' }, effects: [say(base, 'askPin', { name: workerName(ev.worker) }), LISTEN] };
+  }
+  return welcome(base, ev.drafts, ev.asks);
+}
+
+/** An answer that arrives from the server is only spoken if the call is still going. */
+function listening(state: DialogState): boolean {
+  return state.mode !== 'IDLE' && state.mode !== 'ENDED' && !isPinMode(state);
+}
+
+function workerName(w: Worker): Bilingual {
+  return { roman: w.name, deva: w.nameDeva ?? devaName(w.name) };
+}
+
+/** Greeting, overdue reminders, then unconfirmed drafts from the last call, or a promise that fell due. */
+function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[] = []): Step {
+  const worker = base.worker;
+  if (!worker) return { state: { ...base, mode: 'AWAIT_COMMAND' }, effects: [LISTEN] };
+  const name = workerName(worker);
+  const lang = replyLang(base.lang);
+  // Escalation: the most overdue contractor's next step, if not offered yet.
+  const esc = escalationDue(base.entries, base.contractors, base.today, worker.escalated);
+  const asks: PendingAsk[] = [...(esc ? [{ kind: 'escalate' as const, ...esc }] : []), ...serverAsks];
+  // Payday tomorrow or today, for a contractor who owes: the most useful reminder there is.
+  const paydayNudges = base.contractors.flatMap((c) => {
+    const p = base.paydays?.[c.id];
+    const owed = balanceFor(base.entries, c.id).balance;
+    const soon = p && owed > 0 ? paydaySoon(p, base.today) : undefined;
+    if (!p || soon === undefined) return [];
+    const vars: ReplyVars = { weekday: weekdayWord(lang, p.weekday), contractor: savedContractorVar(c), total: formatINR(owed) };
+    return [{ id: c.id, effect: say(base, soon === 0 ? 'paydayToday' : 'paydayTomorrow', vars) }];
+  });
+  const overdueNudges = overdue(base.entries, base.contractors, base.today)
+    .filter((o) => o.contractorId !== esc?.contractorId && !paydayNudges.some((n) => n.id === o.contractorId))
+    .flatMap((o) => {
+      const c = byId(base, o.contractorId);
+      return c ? [say(base, 'nudgeOverdue', { contractor: savedContractorVar(c), total: formatINR(o.balance), days: countWord(o.days, lang) })] : [];
+    });
+  const nudges = [...paydayNudges.map((n) => n.effect), ...overdueNudges].slice(0, 2);
+  // A festival wish right after the greeting: just a wish.
+  const fest = festivalOn(base.today);
+  const wish: Effect[] = fest ? [say(base, 'festival', { wish: fest.wish[lang] })] : [];
+  const drafts = draftEntries.map((e) => entryToDraft(base, e));
+  if (drafts.length) {
+    const [first, ...rest] = drafts;
+    return advance({ ...base, draft: first, queuedDrafts: rest }, [say(base, 'greetWithDraft', { name }), ...wish, ...nudges]);
+  }
+  const greet = say(base, 'greet', { name });
+  const promise = duePromises(base.entries, base.today).find((p) => byId(base, p.contractorId));
+  if (promise) {
+    const c = byId(base, promise.contractorId) as Contractor;
+    const vars: ReplyVars = { contractor: savedContractorVar(c), due: dueVar(base, promise.dueDate ?? base.today) };
+    const q = promise.amount !== undefined ? say(base, 'promiseDue', { ...vars, amount: formatINR(promise.amount) }) : say(base, 'promiseDueNoAmount', vars);
+    return { state: { ...base, mode: 'CONFIRM_PROMISE', promiseId: promise.id }, effects: [greet, ...wish, ...nudges, q, LISTEN] };
+  }
+  if (asks.length) return { state: { ...base, mode: 'CONFIRM_ASK', asks }, effects: [greet, ...wish, ...nudges, askEffect(base, asks[0]), LISTEN] };
+  return { state: { ...base, mode: 'AWAIT_COMMAND' }, effects: [greet, ...wish, ...nudges, LISTEN] };
+}
+
+function nameVar(roman: string, deva?: string): Bilingual {
+  return { roman, deva: deva ?? devaName(roman) };
+}
+
+function askEffect(state: DialogState, ask: PendingAsk): Effect {
+  const lang = replyLang(state.lang);
+  switch (ask.kind) {
+    case 'witness': {
+      const vars: ReplyVars = { from: nameVar(ask.fromName, ask.fromNameDeva), date: lower(dateVar(state, ask.date)), contractor: nameVar(ask.contractor) };
+      return ask.site ? say(state, 'witnessQ', { ...vars, site: placeVar(ask.site) }) : say(state, 'witnessQNoSite', vars);
+    }
+    case 'crew': {
+      const vars: ReplyVars = { from: nameVar(ask.fromName, ask.fromNameDeva), date: lower(dateVar(state, ask.date)), contractor: nameVar(ask.contractor), agreed: formatNum(ask.agreed) };
+      return ask.site ? say(state, 'crewQ', { ...vars, site: placeVar(ask.site) }) : say(state, 'crewQNoSite', vars);
+    }
+    case 'collective':
+      return say(state, 'collectiveQ', { contractor: nameVar(ask.contractor), count: countWord(ask.count, lang), needed: countWord(ask.needed, lang) });
+    case 'escalate': {
+      const c = byId(state, ask.contractorId);
+      const vars: ReplyVars = { contractor: c ? savedContractorVar(c) : nameVar(''), total: formatINR(ask.owed), days: ask.days };
+      return say(state, ask.stage === 30 ? 'escalate30' : 'escalate15', vars);
+    }
+  }
+}
+
+/** Yes/no to the question at the head of the queue; anything else drops the queue (asked again next call). */
+function askAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const [ask, ...rest] = state.asks ?? [];
+  const s: DialogState = { ...ok(state), mode: 'AWAIT_COMMAND', asks: undefined };
+  if (!ask) return command(s, p, text, now);
+  const yes = p.intent === 'CONFIRM_YES';
+  if (!yes && p.intent !== 'CONFIRM_NO') return command(s, p, text, now);
+  const lang = replyLang(s.lang);
+  let next = s;
+  const effects: Effect[] = [];
+  switch (ask.kind) {
+    case 'witness': {
+      const from = nameVar(ask.fromName, ask.fromNameDeva);
+      effects.push({ type: 'answerWitness', id: ask.id, yes }, say(s, yes ? 'witnessYes' : 'witnessNo', { from }));
+      break;
+    }
+    case 'crew': {
+      effects.push({ type: 'answerCrew', id: ask.id, yes });
+      if (!yes) {
+        effects.push(say(s, 'crewNo'));
+        break;
+      }
+      // Into this worker's own diary: their own contractor, read back, and saved only on their "haan".
+      let d: Draft = { kind: 'work', date: ask.date, agreed: ask.agreed, transcript: `${ask.fromName} · ${text}` };
+      if (ask.site) d.site = ask.site;
+      d = setContractor(s, d, ask.contractor, undefined);
+      const already = d.contractorId && activeEntries(s.entries).some((e) => e.kind === 'work' && e.date === ask.date && e.contractorId === d.contractorId);
+      if (already) {
+        effects.push(say(s, 'crewAlready'));
+        break;
+      }
+      return advance({ ...next, draft: d }, effects);
+    }
+    case 'collective':
+      effects.push({ type: 'pledge', key: ask.key, yes }, yes ? say(s, 'collectiveYes', { needed: countWord(ask.needed, lang) }) : say(s, 'collectiveNo'));
+      break;
+    case 'escalate': {
+      const c = byId(s, ask.contractorId);
+      effects.push({ type: 'escalate', contractorId: ask.contractorId, stage: ask.stage });
+      if (s.worker) next = { ...s, worker: { ...s.worker, escalated: { ...(s.worker.escalated ?? {}), [ask.contractorId]: ask.stage } } };
+      if (!yes) effects.push(say(s, 'escalateLater'));
+      else if (ask.stage === 30) effects.push({ type: 'openClaim', contractorId: ask.contractorId }, say(s, 'claimMade'));
+      else effects.push({ type: 'openComplaint', contractorId: ask.contractorId }, say(s, 'complaintMade', { contractor: c ? savedContractorVar(c) : nameVar('') }));
+      break;
+    }
+  }
+  if (rest.length) return { state: { ...next, mode: 'CONFIRM_ASK', asks: rest }, effects: [...effects, askEffect(next, rest[0]), LISTEN] };
+  return { state: next, effects: [...effects, LISTEN] };
+}
+
+function hangup(state: DialogState, now: string, key: ReplyKey): Step {
+  const effects: Effect[] = [];
+  if (state.draft) {
+    effects.push({ type: 'saveDraft', draft: draftToEntry(state, state.draft, now) });
+    if (key === 'draftKept') effects.push(say(state, 'draftKept'));
+  }
+  for (const d of state.queuedDrafts) effects.push({ type: 'saveDraft', draft: draftToEntry(state, d, now) });
+  if (key !== 'draftKept') effects.push(say(state, key));
+  effects.push({ type: 'endSession' });
+  return {
+    state: { ...state, mode: 'ENDED', draft: null, queuedDrafts: [], undoIds: undefined, pendingPin: undefined, promiseId: undefined, fix: undefined, asks: undefined },
+    effects,
+  };
+}
+
+function silence(state: DialogState, seconds: number, now: string): Step {
+  if (state.mode === 'IDLE' || state.mode === 'ENDED') return { state, effects: [] };
+  if (seconds >= SILENCE_END_S) return hangup(state, now, 'silenceEnd');
+  return { state, effects: [say(state, 'silenceNudge'), LISTEN], retry: true };
+}
+
+/** What to say again in the current mode after a failure. */
+function reprompt(state: DialogState): Effect[] {
+  const d = state.draft;
+  switch (state.mode) {
+    case 'ONBOARDING': return [say(state, 'askNameAgain')];
+    case 'ASK_FIELD': return d && state.askField ? [fieldQuestion(state, d, state.askField)] : [];
+    case 'CONFIRMING':
+    case 'CONFIRM_CONTRACTOR':
+    case 'CONFIRM_SANITY':
+    case 'CONFIRM_UNDO':
+    case 'CONFIRM_PROMISE':
+    case 'CONFIRM_FIX':
+    case 'CONFIRM_ASK': return [say(state, 'confirmYesNo')];
+    case 'ASK_WHAT_WRONG': return [say(state, 'askWhatWrong')];
+    case 'ASK_PIN':
+    case 'NEW_PIN':
+    case 'NEW_PIN_CONFIRM': return [say(state, 'pinBadFormat')];
+    default: return [];
+  }
+}
+
+function failure(state: DialogState, kind: 'noise' | 'unknown'): Step {
+  const failCount = state.failCount + 1;
+  const s: DialogState = { ...state, failCount };
+  const yesNoOnly = state.mode === 'CONFIRM_UNDO' || state.mode === 'CONFIRM_FIX' || state.mode === 'CONFIRM_PROMISE' || state.mode === 'CONFIRM_ASK';
+  const canSlot = state.mode !== 'ONBOARDING' && !yesNoOnly && !isPinMode(state) && !state.slotMode;
+  if (failCount >= 2 && canSlot) {
+    const draft = state.draft ?? { kind: 'work' as const, date: state.today, transcript: '' };
+    return advance({ ...s, failCount: 0, slotMode: true, draft }, [say(s, 'slotIntro')]);
+  }
+  if (kind === 'noise') return { state: s, effects: [say(s, 'noise'), ...reprompt(s), LISTEN], retry: true };
+  if (state.mode === 'AWAIT_COMMAND') return { state: s, effects: [say(s, 'help'), LISTEN], retry: true };
+  return { state: s, effects: [...reprompt(s), LISTEN], retry: true };
+}
+
+const DRAFT_MODES: Mode[] = ['ASK_FIELD', 'CONFIRM_CONTRACTOR', 'CONFIRM_SANITY', 'CONFIRMING', 'ASK_WHAT_WRONG'];
+
+/** "Marathi mein bolo" works anywhere except during a PIN: switch, then carry on in the new language. */
+function switchLang(state: DialogState, lang: Lang): Step {
+  const s: DialogState = { ...ok(state), lang };
+  const pre: Effect[] = [{ type: 'setLang', lang }, say(s, 'langSwitched')];
+  if (s.draft && DRAFT_MODES.includes(s.mode)) return advance(s, pre);
+  return { state: { ...s, mode: 'AWAIT_COMMAND', undoIds: undefined, promiseId: undefined, fix: undefined, asks: undefined }, effects: [...pre, LISTEN] };
+}
+
+function utterance(state: DialogState, rawText: string, confidence: number | undefined, given: ParseResult | undefined, now: string): Step {
+  if (state.mode === 'IDLE' || state.mode === 'ENDED') return { state, effects: [] };
+  const text = rawText.trim();
+  // Chrome sometimes reports 0 for a perfectly good result (TRD §8).
+  const conf = confidence === undefined || confidence === 0 ? 0.7 : confidence;
+  if (!text || conf < MIN_ASR_CONFIDENCE) return failure(state, 'noise');
+
+  const p = given ?? parse(text, parseContext(state));
+  const s: DialogState = { ...state, lastIntent: p.intent };
+
+  if (s.mode === 'CHECKING_PIN') return { state, effects: [] };
+  // Works in every state: say the last thing again.
+  if (p.intent === 'REPEAT') {
+    if (!s.lastSpoken.length) return { state: s, effects: [say(s, 'help'), LISTEN] };
+    return { state: s, effects: [...s.lastSpoken, LISTEN] };
+  }
+  if (p.intent === 'SET_LANG' && p.fields.lang && !isPinMode(s) && s.mode !== 'ONBOARDING') return switchLang(s, p.fields.lang);
+  // "hatao" while an entry is still being confirmed: drop that draft.
+  if (p.intent === 'UNDO' && s.draft && s.mode !== 'AWAIT_COMMAND') return discardDraft(s);
+
+  switch (s.mode) {
+    case 'ONBOARDING': return onboarding(s, p, now);
+    case 'AWAIT_COMMAND': return command(s, p, text, now);
+    case 'ASK_FIELD': return slotAnswer(s, p, text, now);
+    case 'CONFIRM_CONTRACTOR': return confirmContractor(s, p);
+    case 'CONFIRM_SANITY':
+    case 'CONFIRMING': return confirming(s, p, text, now);
+    case 'ASK_WHAT_WRONG': return whatWrong(s, p);
+    case 'CONFIRM_UNDO': return confirmUndo(s, p, text, now);
+    case 'CONFIRM_PROMISE': return promiseAnswer(s, p, text, now);
+    case 'CONFIRM_FIX': return confirmFix(s, p, text, now);
+    case 'CONFIRM_ASK': return askAnswer(s, p, text, now);
+    case 'ASK_PIN':
+    case 'NEW_PIN':
+    case 'NEW_PIN_CONFIRM': return pinAnswer(s, p);
+    default: return { state, effects: [] }; // CHECKING_PIN: wait for the server
+  }
+}
+
+function ok(state: DialogState): DialogState {
+  return { ...state, failCount: 0 };
+}
+
+function onboarding(state: DialogState, p: ParseResult, now: string): Step {
+  const name = p.fields.name;
+  if (!name) return failure(state, 'unknown');
+  const deva = p.deva?.name ?? devaName(name);
+  const worker: Worker = { id: `w_${state.phone.replace(/\D/g, '') || stamp(now)}`, phone: state.phone, name, nameDeva: deva, lang: state.lang, createdAt: now };
+  const s: DialogState = { ...ok(state), worker, mode: 'AWAIT_COMMAND' };
+  return { state: s, effects: [{ type: 'createWorker', worker }, say(s, 'nameSaved', { name: { roman: name, deva } }), LISTEN] };
+}
+
+function resolveAsked(state: DialogState, p: ParseResult): Contractor | undefined | 'unknown' {
+  if (!p.fields.contractor) return undefined;
+  if (p.match?.id && p.match.status !== 'new') return byId(state, p.match.id);
+  return 'unknown';
+}
+
+function unknownContractor(state: DialogState, p: ParseResult): Effect {
+  const name = p.fields.contractor ?? '';
+  return say(state, 'unknownContractor', { contractor: { roman: name, deva: p.deva?.contractor ?? devaName(name) } });
+}
+
+function reply(state: DialogState, effects: Effect[]): Step {
+  return { state, effects: [...effects, LISTEN] };
+}
+
+function command(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const s = ok(state);
+  switch (p.intent) {
+    case 'LOG_WORK':
+    case 'LOG_PAYMENT':
+    case 'PROMISE':
+    case 'DEDUCTION':
+    case 'INCIDENT':
+      return advance({ ...s, draft: draftFromParse(s, p, text) });
+    case 'NO_WORK':
+      return noWork(s, p, text, now);
+    case 'ASK_BALANCE':
+      return reply(s, balanceReply(s, p));
+    case 'SUMMARY':
+      return reply(s, summaryReply(s, p));
+    case 'ASK_WHERE':
+      return reply(s, whereReply(s, p));
+    case 'ASK_LAST_PAYMENT':
+      return reply(s, lastPaymentReply(s, p));
+    case 'READ_ENTRIES':
+      return reply(s, readEntries(s, p));
+    case 'HELP':
+      return reply(s, [say(s, 'helpFull')]);
+    case 'CHECK_CONTRACTOR': {
+      // Answered by the server (it needs co-workers' records); see CONTRACTOR_REPORT.
+      const name = p.fields.contractor;
+      if (!name) return reply(s, [say(s, 'checkWho')]);
+      return { state: s, effects: [{ type: 'checkContractor', name }] };
+    }
+    case 'ASK_RATE':
+      return { state: s, effects: [p.fields.site ? { type: 'askRate', site: p.fields.site } : { type: 'askRate' }] };
+    case 'ASK_MIN_WAGE':
+      return reply(s, [minWageReply(s)]);
+    case 'HOME_NOTE':
+      return { state: s, effects: [{ type: 'openHomeNote' }, say(s, 'homeNoteMade'), LISTEN] };
+    case 'ADD_WITNESS':
+      return addWitness(s, p);
+    case 'HOW_TO_ASK':
+      return reply(s, askScript(s, p));
+    case 'SMS_HELP':
+      return { state: s, effects: [{ type: 'openSms' }, say(s, 'smsHow'), LISTEN] };
+    case 'CHAI_BREAK': {
+      const n = s.chaiCount ?? 0;
+      const line = chaiLine(replyLang(s.lang), s.today, n);
+      return reply({ ...s, chaiCount: n + 1 }, [say(s, 'chaiLine', { line })]);
+    }
+    case 'ASK_PAYDAY':
+      return reply(s, paydayReply(s, p));
+    case 'SCHEMES': {
+      const wd = workDays(s.entries, s.contractors, s.today);
+      if (wd.eligible) return { state: s, effects: [{ type: 'openStatement' }, say(s, 'schemesEligible', { days: wd.days }), LISTEN] };
+      return reply(s, [say(s, 'schemesShort', { days: wd.days, left: wd.left })]);
+    }
+    case 'UNDO':
+      return askUndo(s);
+    case 'COMPLAINT':
+      return complaint(s, p);
+    case 'SET_PIN':
+      return { state: { ...s, mode: 'NEW_PIN', pendingPin: undefined }, effects: [say(s, 'askNewPin'), LISTEN] };
+    case 'WORKDAYS': {
+      const asked = resolveAsked(s, p);
+      if (asked === 'unknown') return reply(s, [unknownContractor(s, p)]);
+      if (asked) {
+        const days = new Set(activeEntries(s.entries).filter((e) => e.kind === 'work' && e.contractorId === asked.id).map((e) => e.date)).size;
+        return reply(s, [say(s, 'contractorDays', { contractor: savedContractorVar(asked), days })]);
+      }
+      const wd = workDays(s.entries, s.contractors, s.today);
+      if (wd.eligible) return { state: s, effects: [{ type: 'openStatement' }, say(s, 'workDaysEnough', { days: wd.days }), LISTEN] };
+      return { state: s, effects: [{ type: 'openStatement' }, say(s, 'workDaysShort', { days: wd.days, left: wd.left }), LISTEN] };
+    }
+    case 'UNION_SHARE': {
+      if (!s.worker?.unionId) return reply(s, [say(s, 'unionNone')]);
+      const share = p.fields.share !== false;
+      const worker = { ...s.worker, shareWithUnion: share };
+      return { state: { ...s, worker }, effects: [{ type: 'setUnionShare', share }, say(s, share ? 'unionShareOn' : 'unionShareOff'), LISTEN] };
+    }
+    case 'MAKE_RECORD': {
+      const c = resolveAsked(s, p);
+      if (c && c !== 'unknown') {
+        return { state: s, effects: [{ type: 'openRecord', contractorId: c.id }, say(s, 'recordOne', { contractor: savedContractorVar(c) }), LISTEN] };
+      }
+      return { state: s, effects: [{ type: 'openRecord' }, say(s, 'recordAll'), LISTEN] };
+    }
+    case 'CORRECTION':
+      // No entry is being confirmed, so this is about one already saved.
+      if (p.fields.correction) return askFix(s, p);
+      return reply(s, [say(s, 'help')]);
+    case 'CONFIRM_YES':
+    case 'CONFIRM_NO':
+      return reply(s, [say(s, 'help')]);
+    default:
+      return failure(state, 'unknown');
+  }
+}
+
+function balanceReply(state: DialogState, p: ParseResult): Effect[] {
+  if (!state.contractors.length) return [say(state, 'noContractors')];
+  const asked = resolveAsked(state, p);
+  if (asked === 'unknown') return [unknownContractor(state, p), ...allBalances(state)];
+  if (asked) {
+    const b = balanceFor(state.entries, asked.id);
+    const contractor = savedContractorVar(asked);
+    if (b.balance < 0) return [say(state, 'balanceAdvance', { contractor, total: formatINR(-b.balance) })];
+    if (b.balance === 0) return [say(state, 'balanceOneZero', { contractor })];
+    return [say(state, 'balanceOne', { contractor, total: formatINR(b.balance), days: countWord(b.days, replyLang(state.lang)) })];
+  }
+  return allBalances(state);
+}
+
+function allBalances(state: DialogState): Effect[] {
+  const owed = state.contractors
+    .map((c) => ({ c, b: balanceFor(state.entries, c.id).balance }))
+    .filter((x) => x.b > 0);
+  if (!owed.length) return [say(state, 'balanceNone')];
+  const total = owed.reduce((sum, x) => sum + x.b, 0);
+  const breakdown: Bilingual = {
+    deva: owed.map((x) => `${devaName(x.c.name, x.c.aliases)} ${formatINR(x.b)}`).join(', '),
+    roman: owed.map((x) => `${x.c.name} ${formatINR(x.b)}`).join(', '),
+  };
+  return [say(state, 'balanceAll', { total: formatINR(total), breakdown })];
+}
+
+export function periodRange(period: Period, today: string): [string, string] {
+  if (period === 'today') return [today, today];
+  if (period === 'month') return [`${today.slice(0, 8)}01`, today];
+  return [addDays(today, -6), today];
+}
+
+/** "Is hafte ka hisaab sunao": days worked, earned, received, still owed. */
+function summaryReply(state: DialogState, p: ParseResult): Effect[] {
+  const lang = replyLang(state.lang);
+  const period = p.fields.period ?? 'week';
+  const [from, to] = periodRange(period, state.today);
+  const asked = resolveAsked(state, p);
+  const c = asked && asked !== 'unknown' ? asked : undefined;
+  const sum = summarize(state.entries, from, to, c?.id);
+  let label = periodWord(period, lang);
+  if (c) label = withContractor(lang, savedContractorVar(c), label);
+  const owed = formatINR(sum.owed);
+  if (sum.days === 0 && sum.received === 0) return [say(state, 'summaryEmpty', { period: label, owed })];
+  return [
+    say(state, 'summary', {
+      period: label,
+      days: countWord(sum.days, lang),
+      earned: formatINR(sum.earned),
+      received: formatINR(sum.received),
+      owed,
+    }),
+  ];
+}
+
+/** "Kal kahan kaam kiya tha?": the day asked about, or the last day worked. */
+function whereReply(state: DialogState, p: ParseResult): Effect[] {
+  const active = activeEntries(state.entries);
+  const work = active.filter((e) => e.kind === 'work');
+  const date = (p.fields.dateSaid ? p.fields.date : undefined) ?? [...work].sort(newestFirst)[0]?.date ?? state.today;
+  const vars: ReplyVars = { date: dateVar(state, date) };
+  const that = work.filter((e) => e.date === date);
+  if (that.length) {
+    const ids = [...new Set(that.map((e) => e.contractorId))];
+    const names = ids.map((id) => entryContractorVar(state, that.find((e) => e.contractorId === id) as Entry));
+    const contractor = joinNames(replyLang(state.lang), names);
+    const site = that.find((e) => e.site)?.site;
+    if (site) return [say(state, 'whereWorkedSite', { ...vars, contractor, site: placeVar(site) })];
+    return [say(state, 'whereWorked', { ...vars, contractor })];
+  }
+  if (active.some((e) => e.kind === 'nowork' && e.date === date)) return [say(state, 'whereNoWork', vars)];
+  return [say(state, 'whereNone', vars)];
+}
+
+/** "Suresh ne aakhri baar kab diye?" */
+function lastPaymentReply(state: DialogState, p: ParseResult): Effect[] {
+  const asked = resolveAsked(state, p);
+  if (asked === 'unknown') return [unknownContractor(state, p)];
+  const pays = activeEntries(state.entries).filter((e) => e.paid > 0 && (!asked || e.contractorId === asked.id)).sort(newestFirst);
+  const last = pays[0];
+  if (!last) return [asked ? say(state, 'lastPaymentNone', { contractor: savedContractorVar(asked) }) : say(state, 'lastPaymentNoneAll')];
+  // A multi-day save spreads one payment over its days: count it once.
+  const paid = pays.filter((e) => e.createdAt === last.createdAt && e.contractorId === last.contractorId).reduce((s, e) => s + e.paid, 0);
+  const vars: ReplyVars = { contractor: entryContractorVar(state, last), date: lower(dateVar(state, last.date)), paid: formatINR(paid) };
+  return [say(state, asked ? 'lastPayment' : 'lastPaymentAll', vars)];
+}
+
+/** "Pichhli paanch entry sunao" / "kal ki entry sunao". */
+function readEntries(state: DialogState, p: ParseResult): Effect[] {
+  const lang = replyLang(state.lang);
+  const day = p.fields.dateSaid ? p.fields.date : undefined;
+  const list = activeEntries(state.entries)
+    .filter((e) => e.kind !== 'photo' && (!day || e.date === day))
+    .sort(newestFirst)
+    .slice(0, p.fields.count ?? READ_DEFAULT);
+  if (!list.length) return [say(state, 'readEntriesNone')];
+  const count = countWord(list.length, lang);
+  const intro = day ? say(state, 'readEntriesDay', { date: dateVar(state, day), count }) : say(state, 'readEntriesIntro', { count });
+  const stop = lang === 'en' ? '.' : '।';
+  const lines = list.map((e): Effect => {
+    const { key, vars } = entryLine(state, [e]);
+    const t = renderReply(key, vars, lang);
+    return { type: 'speak', key, lang, text: { deva: `${t.deva}।`, roman: `${t.roman}${stop === '।' ? '.' : stop}` } };
+  });
+  return [intro, ...lines];
+}
+
+/** "Aaj kaam nahi mila": a plain note, no money, so it is saved without a yes/no (undo still works). */
+function noWork(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const date = p.fields.date ?? state.today;
+  const vars: ReplyVars = { date: lower(dateVar(state, date)) };
+  if (activeEntries(state.entries).some((e) => e.kind === 'nowork' && e.date === date)) return reply(state, [say(state, 'noWorkSaved', vars)]);
+  const entry: Entry = {
+    id: `n_${stamp(now)}`,
+    workerId: state.worker?.id ?? '',
+    contractorId: '',
+    kind: 'nowork',
+    date,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+  };
+  return { state: { ...state, entries: [...state.entries, entry] }, effects: [{ type: 'saveEntry', entry }, say(state, 'noWorkSaved', vars), LISTEN] };
+}
+
+/** "Mahesh ke saath kaam karun?": what co-workers' sealed records say about a contractor. */
+function contractorReply(state: DialogState, r: ContractorReport): Effect[] {
+  const lang = replyLang(state.lang);
+  const saved = state.contractors.find((c) => c.name === r.name);
+  const contractor = saved ? savedContractorVar(saved) : nameVar(r.name);
+  if (!r.enough) return [say(state, 'checkUnknown', { contractor })];
+  const vars: ReplyVars = {
+    contractor,
+    workers: countWord(r.workers, lang),
+    owedWorkers: countWord(r.owedWorkers, lang),
+    owed: formatINR(r.owed),
+    days: r.oldestDays,
+    extra: checkExtra(lang, r.brokenPromises, r.cuts > 0 ? formatINR(r.cuts) : undefined),
+  };
+  if (r.owedWorkers === 0) return [say(state, 'checkGood', vars)];
+  if (r.oldestDays >= OVERDUE_DAYS || r.brokenPromises > 0) return [say(state, 'checkWarn', vars)];
+  return [say(state, 'checkOwed', vars)];
+}
+
+/** "Borivali naka pe aaj kya rate chal raha hai?" */
+function rateReply(state: DialogState, r: RateReport): Effect[] {
+  const lang = replyLang(state.lang);
+  const site = r.site ? placeVar(r.site) : undefined;
+  if (!r.enough) return [site ? say(state, 'rateNoneAt', { site }) : say(state, 'rateNone')];
+  const vars: ReplyVars = { workers: countWord(r.workers, lang), min: formatINR(r.min), max: formatINR(r.max), typical: formatINR(r.typical) };
+  const out = [site ? say(state, 'rateAt', { ...vars, site }) : say(state, 'rateAll', vars)];
+  if (r.yours !== undefined) {
+    out.push(r.yours < r.min ? say(state, 'rateYoursLow', { yours: formatINR(r.yours), typical: formatINR(r.typical) }) : say(state, 'rateYours', { yours: formatINR(r.yours) }));
+  }
+  return out;
+}
+
+/** "Sarkari rate kitna hai?": the minimum, and how far below it this month went. */
+function minWageReply(state: DialogState): Effect {
+  const min = state.minWage ?? DEFAULT_MIN_WAGE.daily;
+  const g = wageGap(state.entries, min, `${state.today.slice(0, 8)}01`, state.today);
+  if (!g.days) return say(state, 'minWageOk', { min: formatINR(min) });
+  return say(state, 'minWage', { min: formatINR(min), days: g.days, gap: formatINR(g.gap) });
+}
+
+/**
+ * A bank/UPI credit SMS becomes a payment to confirm, read back and saved only on "haan".
+ * The contractor is matched from the sender's name; if not, it is asked.
+ */
+function smsPayment(state: DialogState, text: string): Step {
+  if (!listening(state)) return { state, effects: [] };
+  const sms = parseBankSms(text);
+  const s = ok(state);
+  if (!sms.credit && !sms.amount) return reply(s, [say(s, 'smsNotCredit')]);
+  if (!sms.credit) return reply(s, [say(s, 'smsNotCredit')]);
+  if (!sms.amount) return reply(s, [say(s, 'smsUnreadable')]);
+  if (sms.ref && activeEntries(s.entries).some((e) => e.bankRef === sms.ref)) return reply(s, [say(s, 'smsDuplicate')]);
+  const date = sms.date && sms.date <= s.today ? sms.date : s.today;
+  let d: Draft = { kind: 'payment', date, paid: sms.amount, transcript: `SMS: ${text.replace(/\s+/g, ' ').slice(0, 200)}`, bank: true };
+  if (sms.ref) d.bankRef = sms.ref;
+  const c = matchPayer(sms.payer, s.contractors);
+  const pre: Effect[] = [];
+  if (c) d = setContractor(s, d, c.name, { id: c.id, score: 1, status: 'auto' });
+  else {
+    const vars: ReplyVars = { amount: formatINR(sms.amount), date: lower(dateVar(s, date)) };
+    pre.push(sms.payer ? say(s, 'smsFrom', { ...vars, payer: nameVar(sms.payer) }) : say(s, 'smsFromNoName', vars));
+  }
+  // Anything being confirmed now waits its turn; nothing is lost.
+  const queued = s.draft ? [s.draft, ...s.queuedDrafts] : s.queuedDrafts;
+  return advance({ ...s, draft: d, queuedDrafts: queued, asks: undefined, mode: 'AWAIT_COMMAND' }, pre);
+}
+
+/** The contractor asked about, or the one owing the most. */
+function askedOrMostOwed(state: DialogState, p: ParseResult): Contractor | undefined | 'unknown' {
+  const asked = resolveAsked(state, p);
+  if (asked) return asked;
+  return state.contractors
+    .map((c) => ({ c, b: balanceFor(state.entries, c.id).balance }))
+    .filter((x) => x.b > 0)
+    .sort((a, b) => b.b - a.b)[0]?.c;
+}
+
+/** "Ramesh se kaise baat karun?": a short, polite, firm script with the worker's own numbers. */
+function askScript(state: DialogState, p: ParseResult): Effect[] {
+  const c = askedOrMostOwed(state, p);
+  if (c === 'unknown') return [unknownContractor(state, p)];
+  if (!c) return [say(state, 'balanceNone')];
+  const contractor = savedContractorVar(c);
+  const b = balanceFor(state.entries, c.id);
+  if (b.balance <= 0) return [say(state, 'scriptNothing', { contractor })];
+  const since = unpaidSince(state.entries, c.id) ?? state.today;
+  return [say(state, 'askScript', { contractor, days: countWord(b.days, replyLang(state.lang)), total: formatINR(b.balance), since: lower(dateVar(state, since)) })];
+}
+
+/** "Ramesh kab paise dete hain?" */
+function paydayReply(state: DialogState, p: ParseResult): Effect[] {
+  const c = askedOrMostOwed(state, p);
+  if (c === 'unknown') return [unknownContractor(state, p)];
+  if (!c) return [say(state, 'noContractors')];
+  const contractor = savedContractorVar(c);
+  const pd = state.paydays?.[c.id];
+  if (!pd) return [say(state, 'paydayUnknown', { contractor })];
+  return [say(state, 'paydayKnown', { contractor, weekday: weekdayWord(replyLang(state.lang), pd.weekday), times: pd.times, of: pd.of })];
+}
+
+/** "Imran bhi wahan tha": ask a co-worker (on their own next call) to confirm the last day of work. */
+function addWitness(state: DialogState, p: ParseResult): Step {
+  const name = p.fields.witness;
+  if (!name) return failure(state, 'unknown');
+  const day = p.fields.dateSaid ? p.fields.date : undefined;
+  const target = activeEntries(state.entries)
+    .filter((e) => e.kind === 'work' && (!day || e.date === day))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || newestFirst(a, b))[0];
+  if (!target) return reply(state, [say(state, 'witnessNoEntry')]);
+  const effect: Effect = { type: 'requestWitness', entryId: target.id, name, date: target.date };
+  if (p.deva?.name) effect.nameDeva = p.deva.name;
+  return { state, effects: [effect] };
+}
+
+/** "Ramesh ki shikayat banao": open a complaint letter for the named contractor, or the one owing most. */
+function complaint(state: DialogState, p: ParseResult): Step {
+  const asked = resolveAsked(state, p);
+  if (asked === 'unknown') return reply(state, [unknownContractor(state, p)]);
+  const target =
+    asked ??
+    state.contractors
+      .map((c) => ({ c, b: balanceFor(state.entries, c.id).balance }))
+      .filter((x) => x.b > 0)
+      .sort((a, b) => b.b - a.b)[0]?.c;
+  if (!target) return reply(state, [say(state, 'balanceNone')]);
+  const contractor = savedContractorVar(target);
+  if (balanceFor(state.entries, target.id).balance <= 0) return reply(state, [say(state, 'complaintNothing', { contractor })]);
+  return { state, effects: [{ type: 'openComplaint', contractorId: target.id }, say(state, 'complaintMade', { contractor }), LISTEN] };
+}
+
+/** PIN digits: unlocking a call, or setting a new PIN (said twice). */
+function pinAnswer(state: DialogState, p: ParseResult): Step {
+  const pin = p.fields.pin;
+  if (!pin) return failure(state, 'unknown');
+  if (state.mode === 'ASK_PIN') {
+    return { state: { ...ok(state), mode: 'CHECKING_PIN' }, effects: [{ type: 'unlock', pin }] };
+  }
+  if (state.mode === 'NEW_PIN') {
+    return { state: { ...ok(state), mode: 'NEW_PIN_CONFIRM', pendingPin: pin }, effects: [say(state, 'askPinAgain'), LISTEN] };
+  }
+  if (pin !== state.pendingPin) {
+    return { state: { ...ok(state), mode: 'NEW_PIN', pendingPin: undefined }, effects: [say(state, 'pinMismatch'), LISTEN] };
+  }
+  const worker = state.worker ? { ...state.worker, hasPin: true } : null;
+  return {
+    state: { ...ok(state), worker, mode: 'AWAIT_COMMAND', pendingPin: undefined },
+    effects: [{ type: 'setPin', pin }, say(state, 'pinSet'), LISTEN],
+  };
+}
+
+/** "Paise mile?" on a promise's due day. Yes → a payment to confirm. No → the broken promise is noted. */
+function promiseAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const promise = state.entries.find((e) => e.id === state.promiseId);
+  const s: DialogState = { ...ok(state), mode: 'AWAIT_COMMAND', promiseId: undefined };
+  if (!promise) return command(s, p, text, now);
+  const c = byId(s, promise.contractorId);
+  const fromPromise: Draft = { kind: 'payment', date: s.today, transcript: text, contractor: c?.name, contractorId: c?.id, contractorStatus: c ? 'resolved' : undefined };
+  if (p.intent === 'CONFIRM_YES') {
+    return advance({ ...s, draft: { ...fromPromise, paid: p.amounts.length === 1 ? p.amounts[0] : promise.amount } });
+  }
+  if (p.intent === 'LOG_PAYMENT') {
+    // "haan, 1500 mile": the contractor is the one who promised unless another is named.
+    const d = mergeFields(s, fromPromise, p);
+    return advance({ ...s, draft: { ...d, date: p.fields.date ?? s.today } });
+  }
+  if (p.intent === 'CONFIRM_NO') {
+    const entry: Entry = {
+      id: `b_${stamp(now)}`,
+      workerId: promise.workerId,
+      contractorId: promise.contractorId,
+      kind: 'broken',
+      date: s.today,
+      agreed: 0,
+      paid: 0,
+      transcript: text,
+      confirmed: true,
+      createdAt: now,
+      promiseId: promise.id,
+    };
+    if (promise.amount !== undefined) entry.amount = promise.amount;
+    if (promise.dueDate) entry.dueDate = promise.dueDate;
+    return { state: { ...s, entries: [...s.entries, entry] }, effects: [{ type: 'saveEntry', entry }, say(s, 'promiseBroken'), LISTEN] };
+  }
+  // Anything else: ask again next call, and handle what was said now.
+  return command(s, p, text, now);
+}
+
+/** "Kal ka 650 nahi 600 tha": find the saved entry and confirm the change. */
+function askFix(state: DialogState, p: ParseResult): Step {
+  const corr = p.fields.correction;
+  if (!corr || (corr.field !== 'agreed' && corr.field !== 'paid') || typeof corr.to !== 'number') {
+    return reply(state, [say(state, 'fixNotFound')]);
+  }
+  const asked = resolveAsked(state, p);
+  const cid = asked && asked !== 'unknown' ? asked.id : undefined;
+  const day = p.fields.dateSaid ? p.fields.date : undefined;
+  const pool = activeEntries(state.entries)
+    .filter((e) => (e.kind === 'work' || e.kind === 'payment') && (!day || e.date === day) && (!cid || e.contractorId === cid))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || newestFirst(a, b));
+  const from = typeof corr.from === 'number' ? corr.from : undefined;
+  let target: Entry | undefined;
+  let field: 'agreed' | 'paid' = corr.field;
+  if (from !== undefined) {
+    target = pool.find((e) => e.kind === 'work' && e.agreed === from);
+    if (target) field = 'agreed';
+    else {
+      target = pool.find((e) => e.paid === from);
+      field = 'paid';
+    }
+  } else {
+    target = pool[0];
+  }
+  if (!target) return reply(state, [say(state, 'fixNotFound')]);
+  if (target.kind === 'payment') field = 'paid';
+  if (target[field] === corr.to) return reply(state, [say(state, 'fixKept')]);
+  const s: DialogState = { ...state, mode: 'CONFIRM_FIX', fix: { id: target.id, field, to: corr.to } };
+  return reply(s, [say(s, 'confirmFix', { what: lineText(s, [target]), from: formatNum(target[field]), to: formatNum(corr.to) })]);
+}
+
+/** Append-only fix: a 'void' cancels the old entry and a corrected copy is sealed after it. */
+function confirmFix(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const fix = state.fix;
+  const target = fix ? state.entries.find((e) => e.id === fix.id) : undefined;
+  const done: DialogState = { ...ok(state), mode: 'AWAIT_COMMAND', fix: undefined };
+  if (p.intent === 'CONFIRM_NO') return reply(done, [say(done, 'fixKept')]);
+  if (p.intent !== 'CONFIRM_YES') return failure(state, 'unknown');
+  if (!fix || !target) return reply(done, [say(done, 'fixNotFound')]);
+  const v: Entry = {
+    id: `v_${stamp(now)}_0`,
+    workerId: target.workerId,
+    contractorId: target.contractorId,
+    kind: 'void',
+    date: state.today,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+    voids: target.id,
+  };
+  const { hash: _h, prevHash: _p, audioUrl: _a, ...facts } = target;
+  const fixed: Entry = { ...facts, id: `e_${stamp(now)}`, [fix.field]: fix.to, transcript: `${target.transcript} · ${text}`, confirmed: true, createdAt: now };
+  if (fix.field === 'agreed') {
+    delete fixed.overtime;
+    delete fixed.hours;
+  }
+  const entries = [...state.entries, v, fixed];
+  const s: DialogState = { ...done, entries };
+  const total = balanceFor(entries, target.contractorId).balance;
+  return {
+    state: s,
+    effects: [
+      { type: 'saveEntry', entry: v },
+      { type: 'saveEntry', entry: fixed, quiet: true },
+      say(s, 'fixDone', { contractor: entryContractorVar(s, target), total: formatINR(total) }),
+      LISTEN,
+    ],
+  };
+}
+
+/** The most recent save: one entry, or every day of a multi-day save (same timestamp). */
+function lastSaved(state: DialogState): Entry[] {
+  const active = activeEntries(state.entries);
+  if (!active.length) return [];
+  const latest = active.reduce((a, b) => (b.createdAt >= a.createdAt ? b : a));
+  return active.filter((e) => e.createdAt === latest.createdAt && e.contractorId === latest.contractorId);
+}
+
+function askUndo(state: DialogState): Step {
+  const group = lastSaved(state);
+  if (!group.length) return reply(state, [say(state, 'undoNothing')]);
+  return { state: { ...state, mode: 'CONFIRM_UNDO', undoIds: group.map((e) => e.id) }, effects: [say(state, 'undoConfirm', { what: lineText(state, group) }), LISTEN] };
+}
+
+/** Undo is append-only: a 'void' entry cancels each original, so the chain stays intact. */
+function confirmUndo(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const ids = state.undoIds ?? [];
+  if (p.intent === 'CONFIRM_NO') return { state: { ...ok(state), mode: 'AWAIT_COMMAND', undoIds: undefined }, effects: [say(state, 'undoKept'), LISTEN] };
+  if (p.intent !== 'CONFIRM_YES' && p.intent !== 'UNDO') return failure(state, 'unknown');
+  const targets = state.entries.filter((e) => ids.includes(e.id));
+  if (!targets.length) return { state: { ...ok(state), mode: 'AWAIT_COMMAND', undoIds: undefined }, effects: [say(state, 'undoNothing'), LISTEN] };
+  const voids: Entry[] = targets.map((t, i) => ({
+    id: `v_${stamp(now)}_${i}`,
+    workerId: t.workerId,
+    contractorId: t.contractorId,
+    kind: 'void',
+    date: state.today,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+    voids: t.id,
+  }));
+  const entries = [...state.entries, ...voids];
+  const first = targets[0];
+  const s: DialogState = { ...ok(state), entries, mode: 'AWAIT_COMMAND', undoIds: undefined };
+  const done =
+    first.kind === 'work' || first.kind === 'payment'
+      ? say(s, 'undoDone', { contractor: entryContractorVar(s, first), total: formatINR(balanceFor(entries, first.contractorId).balance) })
+      : say(s, 'undoDoneNote');
+  return { state: s, effects: [...voids.map((entry): Effect => ({ type: 'saveEntry', entry })), done, LISTEN] };
+}
+
+function discardDraft(state: DialogState): Step {
+  const d = state.draft;
+  const effects: Effect[] = d?.id ? [{ type: 'deleteDraft', id: d.id }] : [];
+  return { state: { ...ok(state), draft: null, mode: 'AWAIT_COMMAND', slotMode: false }, effects: [...effects, say(state, 'discarded'), LISTEN] };
+}
+
+/** Questions that can be asked in the middle of an entry; the entry carries on afterwards. */
+const SIDE_QUESTIONS: Intent[] = [
+  'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
+];
+
+function slotAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const d = state.draft;
+  const f = state.askField;
+  if (!d || !f) return advance(ok(state));
+  if (SIDE_QUESTIONS.includes(p.intent)) {
+    const side = command(state, p, text, now);
+    return advance({ ...side.state, draft: d }, side.effects.filter((e) => e.type !== 'listen'));
+  }
+  let next = d;
+  let filled = false;
+  if (KIND_OF[p.intent] || p.intent === 'CORRECTION') {
+    next = mergeFields(state, d, p);
+    filled =
+      next.contractor !== d.contractor || next.agreed !== d.agreed || next.paid !== d.paid || next.site !== d.site ||
+      next.days !== d.days || next.amount !== d.amount || next.dueDate !== d.dueDate;
+  }
+  if (f === 'contractor' && p.fields.contractor) {
+    next = setContractor(state, next, p.fields.contractor, p.match, p.deva?.contractor);
+  }
+  if (f === 'agreed' && p.fields.agreed !== undefined) next = { ...next, agreed: p.fields.agreed };
+  if (f === 'paid' && p.fields.paid !== undefined) next = { ...next, paid: p.fields.paid };
+  if (f === 'paid' && next.paid === undefined && p.intent === 'CONFIRM_NO') next = { ...next, paid: 0 };
+  if (f === 'paid' && next.paid === undefined && p.amounts.length === 1) next = { ...next, paid: p.amounts[0] };
+  if (f === 'due' && p.fields.dueDate) next = { ...next, dueDate: p.fields.dueDate };
+  if (f === 'amount') {
+    const n = p.fields.amount ?? (p.amounts.length === 1 ? p.amounts[0] : undefined);
+    if (n !== undefined) next = { ...next, amount: n };
+  }
+
+  filled = filled || slotValue(next, f) !== undefined;
+  if (!filled) return failure(state, 'unknown');
+  if (!next.transcript) next = { ...next, transcript: text };
+  else if (!next.transcript.includes(text)) next = { ...next, transcript: `${next.transcript} · ${text}` };
+  return advance({ ...ok(state), draft: { ...next, sanityOk: false } });
+}
+
+function confirmContractor(state: DialogState, p: ParseResult): Step {
+  const d = state.draft;
+  if (!d) return advance(ok(state));
+  if (p.intent === 'CONFIRM_YES') {
+    if (d.contractorStatus === 'ask') {
+      const c = byId(state, d.candidateId);
+      if (c) {
+        return advance(ok({ ...state, draft: { ...d, contractorId: c.id, contractor: c.name, contractorDeva: undefined, contractorStatus: 'resolved', candidateId: undefined } }));
+      }
+    }
+    return advance(ok({ ...state, draft: { ...d, contractorStatus: 'newConfirmed' } }));
+  }
+  if (p.intent === 'CONFIRM_NO') {
+    if (d.contractorStatus === 'ask') {
+      return advance(ok({ ...state, draft: { ...d, contractorStatus: 'new', candidateId: undefined } }));
+    }
+    return advance(ok({ ...state, draft: { ...d, contractor: undefined, contractorDeva: undefined, contractorStatus: undefined } }));
+  }
+  if (p.fields.contractor || p.fields.correction) {
+    const next = p.fields.correction ? applyCorrection(state, d, p.fields.correction) : mergeFields(state, d, p);
+    return advance(ok({ ...state, draft: next }));
+  }
+  return failure(state, 'unknown');
+}
+
+function confirming(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const d = state.draft;
+  if (!d) return advance(ok(state));
+  // "Nahi, somvar ko": a new day for the promise being read back.
+  if (d.kind === 'promise' && p.fields.dueDate && p.fields.dueDate !== d.dueDate && p.intent !== 'CONFIRM_YES' && p.intent !== 'PROMISE') {
+    return advance(ok({ ...state, draft: { ...d, dueDate: p.fields.dueDate } }));
+  }
+  const kind = KIND_OF[p.intent];
+  if (kind) {
+    const next = kind === d.kind ? mergeFields(state, d, p) : { ...draftFromParse(state, p, text), id: d.id };
+    return advance(ok({ ...state, draft: next }));
+  }
+  switch (p.intent) {
+    case 'CONFIRM_YES':
+      if (state.mode === 'CONFIRM_SANITY') return advance(ok({ ...state, draft: { ...d, sanityOk: true } }));
+      return save(ok(state), d, now);
+    case 'CONFIRM_NO':
+      return { state: { ...ok(state), mode: 'ASK_WHAT_WRONG' }, effects: [say(state, 'askWhatWrong'), LISTEN] };
+    case 'CORRECTION':
+      if (p.fields.correction) return advance(ok({ ...state, draft: applyCorrection(state, d, p.fields.correction) }));
+      return { state: { ...ok(state), mode: 'ASK_WHAT_WRONG' }, effects: [say(state, 'askWhatWrong'), LISTEN] };
+    default:
+      return failure(state, 'unknown');
+  }
+}
+
+function whatWrong(state: DialogState, p: ParseResult): Step {
+  const d = state.draft;
+  if (!d) return advance(ok(state));
+  if (p.intent === 'CORRECTION' && p.fields.correction) {
+    return advance(ok({ ...state, draft: applyCorrection(state, d, p.fields.correction) }));
+  }
+  if (d.kind === 'promise' && p.fields.dueDate) return advance(ok({ ...state, draft: { ...d, dueDate: p.fields.dueDate } }));
+  if (KIND_OF[p.intent]) return advance(ok({ ...state, draft: mergeFields(state, d, p) }));
+  if (p.intent === 'CONFIRM_YES') return advance(ok({ ...state, draft: { ...d, sanityOk: true } }));
+  if (p.intent === 'CONFIRM_NO') return discardDraft(state);
+  if (p.fields.site && !p.fields.contractor) return advance(ok({ ...state, draft: { ...d, site: p.fields.site, siteDeva: p.deva?.site, sanityOk: false } }));
+  if (p.amounts.length === 1) {
+    const n = p.amounts[0];
+    let next: Draft = { ...d, agreed: n };
+    if (d.kind === 'payment') next = { ...d, paid: n };
+    if (d.kind === 'promise' || d.kind === 'deduction') next = { ...d, amount: n };
+    return advance(ok({ ...state, draft: { ...next, sanityOk: false } }));
+  }
+  return failure(state, 'unknown');
+}
+
+/** Split a multi-day draft into one entry per day. Money received pays off the oldest days first. */
+function dayEntries(d: Draft): Array<{ date: string; agreed: number; paid: number }> {
+  const n = daysOf(d);
+  const agreed = d.kind === 'work' ? d.agreed ?? 0 : 0;
+  // Overtime belongs to the last day.
+  const ot = d.kind === 'work' ? d.overtime ?? 0 : 0;
+  let left = d.paid ?? 0;
+  return Array.from({ length: n }, (_, i) => {
+    const isLast = i === n - 1;
+    const day = isLast ? agreed + ot : agreed;
+    const paid = isLast ? left : Math.min(left, day);
+    left -= paid;
+    return { date: addDays(d.date, -(n - 1 - i)), agreed: day, paid };
+  });
+}
+
+const NOTE_SAVED: Record<'promise' | 'deduction' | 'incident', ReplyKey> = {
+  promise: 'promiseSaved',
+  deduction: 'deductionSaved',
+  incident: 'incidentSaved',
+};
+
+function save(state: DialogState, d: Draft, now: string): Step {
+  const effects: Effect[] = [];
+  let contractors = state.contractors;
+  let contractorId = d.contractorId;
+  let created: Contractor | undefined;
+  if (!contractorId) {
+    const name = d.contractor ?? 'Unknown';
+    const deva = d.contractorDeva ?? romanToDeva(name);
+    created = {
+      id: `c_${slug(name)}_${stamp(now).slice(-6)}`,
+      workerId: state.worker?.id ?? '',
+      name,
+      aliases: deva ? [deva] : [],
+      defaultSite: d.kind === 'work' ? d.site : undefined,
+    };
+    contractorId = created.id;
+    contractors = [...contractors, created];
+  }
+  const cid = contractorId;
+  const money = d.kind === 'work' || d.kind === 'payment';
+  const days = money ? dayEntries(d) : [{ date: d.date, agreed: 0, paid: 0 }];
+  const extra = extras(d);
+  const saved: Entry[] = days.map((day, i, all) => {
+    const isLast = i === all.length - 1;
+    const e: Entry = {
+      id: all.length > 1 ? `e_${stamp(now)}_${i}` : `e_${stamp(now)}`,
+      workerId: state.worker?.id ?? '',
+      contractorId: cid,
+      kind: d.kind,
+      date: day.date,
+      agreed: day.agreed,
+      paid: day.paid,
+      transcript: d.transcript,
+      confirmed: true,
+      createdAt: now,
+    };
+    if (d.site) e.site = d.site;
+    // Overtime is recorded on the day it was earned (the last one).
+    const { overtime, hours, ...rest } = extra;
+    Object.assign(e, rest);
+    if (isLast && overtime !== undefined) e.overtime = overtime;
+    if (isLast && hours !== undefined) e.hours = hours;
+    return e;
+  });
+  const entries = [...state.entries, ...saved];
+  saved.forEach((entry, i) => effects.push(i === 0 && created ? { type: 'saveEntry', entry, contractor: created } : { type: 'saveEntry', entry }));
+  if (d.id) effects.push({ type: 'deleteDraft', id: d.id });
+  if (d.kind === 'work' && d.crew?.length) effects.push({ type: 'requestCrew', entryId: saved[saved.length - 1].id, names: d.crew });
+
+  const next: DialogState = { ...state, contractors, entries, draft: null, slotMode: false, mode: 'AWAIT_COMMAND' };
+  const c = contractors.find((x) => x.id === cid);
+  const contractor: Bilingual = c ? savedContractorVar(c) : { roman: d.contractor ?? '', deva: devaName(d.contractor ?? '') };
+  if (d.kind === 'work' || d.kind === 'payment') {
+    const total = balanceFor(entries, cid).balance;
+    if (total > 0) effects.push(say(next, 'saved', { contractor, total: formatINR(total) }));
+    else if (total < 0) effects.push(say(next, 'advanceOutstanding', { contractor, total: formatINR(-total) }));
+    else effects.push(say(next, 'savedAllPaid', { contractor }));
+  } else {
+    effects.push(say(next, NOTE_SAVED[d.kind]));
+  }
+  // Once per call: a full day paid below the legal minimum.
+  const min = state.minWage;
+  if (min && !state.minWageWarned && d.kind === 'work' && !d.half && d.agreed !== undefined && d.agreed > 0 && d.agreed < min) {
+    effects.push(say(next, 'belowMinWage', { min: formatINR(min), gap: formatINR(min - d.agreed) }));
+    next.minWageWarned = true;
+  }
+
+  if (state.queuedDrafts.length) {
+    const [first, ...rest] = state.queuedDrafts;
+    return advance({ ...next, draft: first, queuedDrafts: rest }, effects);
+  }
+  return { state: next, effects: [...effects, LISTEN] };
+}
