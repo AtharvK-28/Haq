@@ -1,0 +1,147 @@
+// Keyword rules → Intent (TRD §5.3, first match wins; REPEAT/UNDO/SUMMARY added).
+
+import type { Intent, ParseContext } from '../types';
+import { hasKw, isKw, type Keyword, type Token } from './normalize';
+
+/** Index of a NO token that sits between two comparable things (650 nahi 600). */
+export function correctionPivot(tokens: Token[]): number {
+  for (let i = 1; i < tokens.length - 1; i++) {
+    if (!isKw(tokens[i], 'NO')) continue;
+    const a = tokens[i - 1];
+    const b = tokens[i + 1];
+    if (a.kind === 'num' && b.kind === 'num') return i;
+    if (a.kind === 'word' && b.kind === 'word') return i;
+    if (isKw(a, 'TODAY', 'YESTERDAY', 'DAY_BEFORE') && isKw(b, 'TODAY', 'YESTERDAY', 'DAY_BEFORE')) return i;
+  }
+  return -1;
+}
+
+const MARATHI_YES = new Set(['ho', 'हो']);
+
+/** "kaam nahi mila" / "काम मिळालं नाही" / "no work": the "no" is about the work itself, not the money. */
+function noWorkPhrase(tokens: Token[]): boolean {
+  return tokens.some(
+    (t, i) =>
+      isKw(t, 'KAAM') &&
+      (isKw(tokens[i + 1], 'NO') || isKw(tokens[i - 1], 'NO') || (isKw(tokens[i + 1], 'MILE') && isKw(tokens[i + 2], 'NO'))),
+  );
+}
+
+export function detectIntent(tokens: Token[], question: boolean, ctx: ParseContext): Intent {
+  const nums = tokens.filter((t) => t.kind === 'num').length;
+  const has = (k: Keyword) => hasKw(tokens, k);
+  const workish = has('KAAM') || has('TAY') || has('SITE') || has('OVERTIME') || (has('HALF') && has('DIN'));
+  const quiet = !workish && nums === 0;
+  const short = tokens.length <= 6;
+
+  // "phir se boliye", "dobara", "kya bola?"
+  if (has('REPEAT') && quiet && tokens.length <= 5) return 'REPEAT';
+
+  // "chai break" / "haq ki baat" / "चहा ब्रेक"
+  if (has('CHAI') && nums === 0 && tokens.length <= 5) return 'CHAI_BREAK';
+
+  // "bank ka SMS aaya" / "paise ka message aaya"
+  if (has('SMS') && nums === 0 && tokens.length <= 7) return 'SMS_HELP';
+
+  // "kya kya kar sakte ho?", "madad"
+  if (has('HELP') && short && nums === 0) return 'HELP';
+
+  // "Marathi mein bolo", "हिंदीत बोला", "speak English"
+  if (has('LANGNAME') && quiet && short && !has('RECORD') && !has('COMPLAINT')) return 'SET_LANG';
+
+  // "Ramesh se kaise baat karun?" / "paise kaise maangun?" / "how do I ask Ramesh for my money?"
+  if (has('KAISA') && (has('MAANG') || has('BAAT')) && nums === 0) return 'HOW_TO_ASK';
+
+  // "Ramesh kab paise dete hain?" / "Ramesh kis din paise deta hai?" / "when does Ramesh usually pay?"
+  if (nums === 0 && ((has('HABIT') && (has('KAB') || has('KISDIN'))) || (has('KISDIN') && (has('DIYE') || has('MONEY'))))) return 'ASK_PAYDAY';
+
+  // "Mahesh ke saath kaam karun?" / "Mahesh kaisa thekedaar hai?" / "should I work for Mahesh?"
+  if (nums === 0 && !has('BAAKI') && ((has('SHOULD') && has('KAAM')) || has('TRUST') || (has('KAISA') && (has('THEKEDAAR') || tokens.length <= 5)))) {
+    return 'CHECK_CONTRACTOR';
+  }
+
+  // "sarkari rate kitna hai?" / "kam se kam kitna milna chahiye?"
+  if (has('SARKARI') && nums === 0) return 'ASK_MIN_WAGE';
+  // "Borivali naka pe aaj kya rate chal raha hai?"
+  if (has('RATE') && nums === 0) return 'ASK_RATE';
+
+  // "ghar ke liye hisaab banao" / "ghar bhejo" / "send it home"
+  if (has('GHAR') && nums === 0 && !has('KAAM') && (has('SEND') || has('BANAO') || has('SUNAO') || tokens.length <= 4)) return 'HOME_NOTE';
+
+  // "Imran gawaah hai" / "Imran bhi wahan tha" / "Imran was there too"
+  if (nums === 0 && (has('WITNESS') || (has('THERE') && tokens.some((t) => ['bhi', 'भी', 'too', 'also', 'पण', 'pan', 'सुद्धा'].includes(t.raw))))) return 'ADD_WITNESS';
+
+  // "kaun si yojana milegi?" / "welfare board ki yojana"
+  if (has('YOJANA') && nums === 0) return 'SCHEMES';
+
+  // "site pe chot lagi": before work, since it often mentions the site
+  if (has('INJURY')) return 'INCIDENT';
+
+  // "aaj kaam nahi mila" / "आज काम मिळालं नाही" / "no work today"
+  if (noWorkPhrase(tokens) && nums === 0 && !has('HALF') && !has('OVERTIME')) return 'NO_WORK';
+
+  // 1. YES alone ("हो" alone is Marathi yes; in Hindi it never stands alone)
+  if (has('YES') && !has('NO') && nums === 0 && tokens.length <= 4 && !workish && !has('UNDO')) return 'CONFIRM_YES';
+  if (tokens.length === 1 && tokens[0].kind === 'word' && MARATHI_YES.has(tokens[0].raw)) return 'CONFIRM_YES';
+
+  // "pichhli entry hatao", "galti ho gayi, hata do"
+  if (has('UNDO') && quiet) return 'UNDO';
+
+  // "Ramesh ki shikayat banao", "complaint letter"
+  if (has('COMPLAINT') && quiet && !has('WELFARE')) return 'COMPLAINT';
+
+  // "PIN lagao", "पिन बदलो", "set my PIN"
+  if (has('PIN') && nums === 0 && ctx.expect !== 'pin') return 'SET_PIN';
+
+  // 2. CORRECTION: "650 nahi 600", "Borivali nahi Andheri", "aaj nahi kal"
+  if (correctionPivot(tokens) >= 0) return 'CORRECTION';
+  // "nahi, 600" while an entry is being checked
+  const inReview = ctx.expect === 'correction' || ctx.expect === 'confirm';
+  if (inReview && has('NO') && nums > 0 && !workish) return 'CORRECTION';
+
+  // 3. NO alone
+  if (has('NO') && nums === 0 && tokens.length <= 4 && !workish) return 'CONFIRM_NO';
+
+  // 4. Record
+  if (has('RECORD')) return 'MAKE_RECORD';
+
+  // "Ramesh ne 100 kaat liye": a disputed deduction
+  if (has('DEDUCT') && !has('UNDO')) return 'DEDUCTION';
+
+  // "Ramesh ne bola shanivar ko dega": a promise to pay (not money received)
+  if (has('PROMISE') && !has('DIYE') && !has('MILE')) return 'PROMISE';
+
+  // "Ramesh se 1000 advance liya": money before the work
+  if (has('ADVANCE') && !workish) return 'LOG_PAYMENT';
+
+  // Questions about the past
+  if (has('KAHAN') && nums === 0) return 'ASK_WHERE';
+  if (has('KAB') && (has('DIYE') || has('MILE') || has('MONEY') || tokens.some((t) => t.raw === 'pay'))) return 'ASK_LAST_PAYMENT';
+  if (has('ENTRY') && !has('UNDO') && (has('SUNAO') || nums > 0 || question)) return 'READ_ENTRIES';
+
+  // Spoken summary: "is hafte ka hisaab sunao", "is mahine ka hisaab", "hisaab sunao"
+  if (quiet && (has('HAFTA') || has('MAHINA'))) return 'SUMMARY';
+  if (quiet && has('SUNAO') && !has('BAAKI') && !has('KITNA')) return 'SUMMARY';
+
+  // "union ke saath share karo" / "union share band karo"
+  if (has('UNION') && (has('SHARE') || has('OFF')) && nums === 0) return 'UNION_SHARE';
+
+  // "is saal kitne din kaam kiya?", "welfare board ke liye praman patra"
+  if (quiet && has('WELFARE')) return 'WORKDAYS';
+  if (nums === 0 && has('KITNA') && has('DIN') && !has('BAAKI')) return 'WORKDAYS';
+
+  // 5. Balance question
+  if (has('BAAKI') && (has('KITNA') || question || has('KUL') || (nums === 0 && !workish))) return 'ASK_BALANCE';
+  if (has('KITNA') && has('KUL')) return 'ASK_BALANCE';
+
+  // 6. Work
+  if (workish) return 'LOG_WORK';
+
+  // 7. Payment
+  if (has('DIYE') || has('MILE')) return 'LOG_PAYMENT';
+
+  // 8. Onboarding: any utterance is a name
+  if (ctx.onboarding || ctx.expect === 'name') return 'GIVE_NAME';
+
+  return 'UNKNOWN';
+}
