@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+coverage/
+.env
+.env.local
+data/*
+!data/.gitkeep
+*.log
+.DS_Store
+next-env.d.ts
+.vercel
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+__pycache__/
