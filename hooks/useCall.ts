@@ -39,7 +39,7 @@ export interface Support {
 }
 
 export interface CallDoc {
-  kind: 'record' | 'complaint' | 'statement' | 'claim' | 'home';
+  kind: 'record' | 'complaint' | 'statement' | 'claim' | 'home' | 'year';
   url: string;
 }
 
@@ -315,6 +315,12 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
         if (speaker.current) setSupport((x) => ({ ...x, voice: speaker.current?.voiceFor(e.lang) ?? x.voice }));
         onLangRef.current?.(e.lang);
         return;
+      case 'openYear': {
+        const url = `/year?${new URLSearchParams({ phone: s.phone }).toString()}`;
+        setDoc({ kind: 'year', url });
+        window.open(url, '_blank', 'noopener');
+        return;
+      }
       case 'openSms':
         setSmsRequest((n) => n + 1);
         return;

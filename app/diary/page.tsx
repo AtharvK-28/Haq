@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { AlertTriangle, BadgeCheck, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { pageContext, t3 } from '@/lib/store/page';
-import { activeEntries, daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
+import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
 import { countWord, renderReply, replyLang } from '@/lib/dialog/replies';
 import { devaName } from '@/lib/parser';
 import { todayIST } from '@/lib/today';
@@ -11,7 +11,7 @@ import { corroboration } from '@/lib/corroborate';
 import { witnessesFor } from '@/lib/witness';
 import { PhotoButton } from '@/components/PhotoButton';
 import { BrickWall } from '@/components/BrickWall';
-import { unpaidByDay } from '@/lib/hotspots';
+import { wallBricks } from '@/lib/year';
 import { WELFARE_DAYS, workDays } from '@/lib/workdays';
 import { addDays } from '@/lib/parser';
 import { StatusPill } from '@/components/StatusPill';
@@ -68,15 +68,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   const voided = voidedIds(s.entries);
   const corr = corroboration(db, s.worker.id);
   const witnesses = witnessesFor(db, s.worker.id);
-  // The brick wall: each day worked in the last 12 months, with what is still unpaid for it.
-  const unpaidLeft = unpaidByDay(s.entries);
-  const wallFrom = addDays(today, -364);
-  const wallDays = new Map<string, number>();
-  for (const e of activeEntries(s.entries)) {
-    if (e.kind !== 'work' || e.date < wallFrom || e.date > today) continue;
-    wallDays.set(e.date, (wallDays.get(e.date) ?? 0) + (unpaidLeft.get(e.id) ?? 0));
-  }
-  const bricks = [...wallDays.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, unpaid]) => ({ date, unpaid }));
+  const bricks = wallBricks(s.entries, today);
   const wd = workDays(s.entries, s.contractors, today, corr);
   const showAll = searchParams.all === '1';
   const cutoff = addDays(today, -RECENT_DAYS);

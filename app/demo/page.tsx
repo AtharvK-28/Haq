@@ -102,6 +102,7 @@ const SCENES: Scene[] = [
     actions: [
       { kind: 'say', as: 'raju', text: 'Marathi mein bolo' },
       { kind: 'say', as: 'raju', text: 'chai break' },
+      { kind: 'say', as: 'raju', text: 'mera saal' },
       { kind: 'say', as: 'raju', text: 'kya kya kar sakte ho?' },
     ],
   },
@@ -109,6 +110,7 @@ const SCENES: Scene[] = [
 
 const PAPERS: Array<[string, string, string]> = [
   ['/diary', 'Diary', 'The brick wall; 📷 add a photo as proof to any day'],
+  ['/year', 'My year', 'The year in swipeable cards, ending on the brick wall'],
   ['/claim?contractor=c_prakash', 'Labour-office file', 'Everything in one file, with its public anchor'],
   ['/ledger', 'Public ledger', 'Nightly fingerprints; stamp one on Bitcoin'],
   ['/verify', 'Verify', 'What a union sees from a shared code'],

@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '@/lib/parser';
 import { initialState, reduce, agreementFor, type DialogState, type Effect } from '@/lib/dialog/machine';
-import { seedDB, DEMO_PHONE } from '@/lib/seed';
+import { seedDB, seedNaka, DEMO_PHONE } from '@/lib/seed';
+import { wallBricks, yearReview } from '@/lib/year';
 import { buildLetter } from '@/lib/letter';
 import { kindLabel, noteDetail } from '@/lib/entryLabel';
 import type { Entry } from '@/lib/types';
@@ -75,5 +76,32 @@ describe('pakki baat: the agreement at hiring', () => {
     expect(letter.notes[0]).toBe('On 22 November 2026 the contractor and I agreed on ₹700 a day for 10 days of work. On 2 days I was paid less than this agreed rate.');
     expect(kindLabel(pact, 'hi')).toBe('पक्की बात');
     expect(noteDetail(pact, 'en')).toBe('₹700/day · 10 days · Borivali');
+  });
+});
+
+describe('mera saal: the year in review', () => {
+  it.each(['mera saal', 'mera saal sunao', 'saal bhar ka hisaab sunao', 'माझं वर्ष', 'my year'])('"%s" → YEAR_REVIEW', (t) =>
+    expect(parse(t, { contractors: seedDB(TODAY).contractors, today: TODAY }).intent).toBe('YEAR_REVIEW'),
+  );
+
+  it('does not take the welfare-board question', () => {
+    expect(parse('is saal kitne din kaam kiya?', { contractors: seedDB(TODAY).contractors, today: TODAY }).intent).toBe('WORKDAYS');
+  });
+
+  it('counts the last 12 months', () => {
+    const db = seedNaka(TODAY);
+    const mine = (id: string) => ({ entries: db.entries.filter((e) => e.workerId === id), contractors: db.contractors.filter((c) => c.workerId === id) });
+    const raju = mine(db.workers[0].id);
+    const y = yearReview(raju.entries, raju.contractors, TODAY, 864);
+    expect(y).toMatchObject({ days: 98, owed: 2400, contractors: 4, sites: 4, top: { name: 'Prakash', days: 62 } });
+    expect(y.earned).toBeGreaterThan(y.received);
+    expect(wallBricks(raju.entries, TODAY)).toHaveLength(98);
+  });
+
+  it('tells the story by voice and opens the cards', () => {
+    const call = new Call();
+    const effects = call.run('mera saal');
+    expect(effects).toContainEqual({ type: 'openYear' });
+    expect(said(effects)[0]).toBe('Aapka saal: 4 din kaam, ₹2,600 kamaye. Sabse zyada Ramesh ke saath, 3 din. ₹1,200 abhi bhi baaki hai. Aapki deewar 4 eent ki hai.');
   });
 });

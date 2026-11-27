@@ -11,6 +11,7 @@ import { paydaySoon } from '../payday';
 import { festivalOn } from '../festivals';
 import { chaiLine } from '../chai';
 import { matchPayer, parseBankSms } from '../sms';
+import { yearReview } from '../year';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
 import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
 import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
@@ -175,6 +176,8 @@ export type Effect =
   | { type: 'checkContractor'; name: string }
   /** Show the place to paste a bank SMS. */
   | { type: 'openSms' }
+  /** "Mera saal": the year-in-review cards. */
+  | { type: 'openYear' }
   | { type: 'askRate'; site?: string }
   | { type: 'openHomeNote' }
   | { type: 'openClaim'; contractorId: string }
@@ -1091,6 +1094,13 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return addWitness(s, p);
     case 'HOW_TO_ASK':
       return reply(s, askScript(s, p));
+    case 'YEAR_REVIEW': {
+      const y = yearReview(s.entries, s.contractors, s.today);
+      if (!y.days || !y.top) return reply(s, [say(s, 'yearEmpty')]);
+      const c = s.contractors.find((x) => x.name === y.top?.name);
+      const vars: ReplyVars = { days: y.days, earned: formatINR(y.earned), contractor: c ? savedContractorVar(c) : nameVar(y.top.name), cdays: y.top.days, owed: formatINR(y.owed) };
+      return { state: s, effects: [{ type: 'openYear' }, say(s, y.owed > 0 ? 'yearStory' : 'yearStoryPaid', vars), LISTEN] };
+    }
     case 'SMS_HELP':
       return { state: s, effects: [{ type: 'openSms' }, say(s, 'smsHow'), LISTEN] };
     case 'CHAI_BREAK': {

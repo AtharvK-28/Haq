@@ -44,6 +44,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'kaun si yojana milegi?',
     'chai break',
     'bank ka SMS aaya',
+    'mera saal',
     'Ramesh ke saath 700 roz pe baat pakki hui, das din ka kaam',
   ],
   mr: [
@@ -69,6 +70,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'रमेश कोणत्या दिवशी पैसे देतात?',
     'घरी पाठवा',
     'चहा ब्रेक',
+    'माझं वर्ष',
     'रमेशसोबत रोज साडेसहाशे पक्की बोलणी झाली, दहा दिवसांचं काम',
   ],
   en: [
@@ -96,6 +98,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
     'when does Ramesh usually pay?',
     'what is the minimum wage?',
     'tea break',
+    'my year',
     'deal with Ramesh 650 a day for 10 days',
   ],
 };

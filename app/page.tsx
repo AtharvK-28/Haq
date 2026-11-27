@@ -92,6 +92,7 @@ const DOC_LABEL: Record<CallDoc['kind'], [string, string]> = {
   statement: ['काम के दिनों का विवरण खोलिए', 'Open the work-day statement'],
   claim: ['लेबर ऑफ़िस की फ़ाइल खोलिए', 'Open the labour-office file'],
   home: ['घर के लिए संदेश खोलिए', 'Open the note for home'],
+  year: ['मेरा साल खोलिए', 'Open “my year”'],
 };
 
 export default function CallScreen() {

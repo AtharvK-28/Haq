@@ -204,6 +204,7 @@ export type Intent =
   | 'CHAI_BREAK'
   | 'SMS_HELP'
   | 'AGREEMENT'
+  | 'YEAR_REVIEW'
   | 'ASK_PAYDAY'
   | 'UNKNOWN';
 

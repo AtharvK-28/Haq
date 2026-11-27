@@ -40,6 +40,10 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "chai break" / "haq ki baat" / "चहा ब्रेक"
   if (has('CHAI') && nums === 0 && tokens.length <= 5) return 'CHAI_BREAK';
 
+  // "mera saal" / "saal bhar ka hisaab sunao" / "माझं वर्ष" / "my year" (not "is saal kitne din…")
+  const mine = tokens.some((t) => ['mera', 'meraa', 'मेरा', 'माझं', 'माझे', 'my', 'hisaab', 'हिसाब', 'हिशोब', 'hishob'].includes(t.raw));
+  if (has('SAAL') && nums === 0 && !has('KITNA') && !has('DIN') && !has('WELFARE') && (mine || has('SUNAO') || tokens.length <= 3)) return 'YEAR_REVIEW';
+
   // "bank ka SMS aaya" / "paise ka message aaya"
   if (has('SMS') && nums === 0 && tokens.length <= 7) return 'SMS_HELP';
 

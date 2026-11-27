@@ -290,6 +290,15 @@ const HI = {
     deva: 'बैंक SMS से: {date}, {contractor} ठेकेदार से {paid} मिले। अब {contractor} का बाकी {balance}। सही है?',
     roman: 'Bank SMS se: {date}, {contractor} thekedaar se {paid} mile. Ab {contractor} ka baaki {balance}. Sahi hai?',
   },
+  yearStory: {
+    deva: 'आपका साल: {days} दिन काम, {earned} कमाए। सबसे ज़्यादा {contractor} के साथ, {cdays} दिन। {owed} अभी भी बाकी है। आपकी दीवार {days} ईंट की है।',
+    roman: 'Aapka saal: {days} din kaam, {earned} kamaye. Sabse zyada {contractor} ke saath, {cdays} din. {owed} abhi bhi baaki hai. Aapki deewar {days} eent ki hai.',
+  },
+  yearStoryPaid: {
+    deva: 'आपका साल: {days} दिन काम, {earned} कमाए। सबसे ज़्यादा {contractor} के साथ, {cdays} दिन। सारा पैसा मिल गया। आपकी दीवार {days} ईंट की है।',
+    roman: 'Aapka saal: {days} din kaam, {earned} kamaye. Sabse zyada {contractor} ke saath, {cdays} din. Saara paisa mil gaya. Aapki deewar {days} eent ki hai.',
+  },
+  yearEmpty: { deva: 'पिछले 12 महीनों में अभी कोई काम दर्ज नहीं है।', roman: 'Pichhle 12 mahinon mein abhi koi kaam darj nahi hai.' },
   confirmAgreement: {
     deva: 'पक्की बात: {contractor} ठेकेदार, {site} साइट, रोज़ {rate}{days}, {date} से। सही है?',
     roman: 'Pakki baat: {contractor} thekedaar, {site} site, roz {rate}{days}, {date} se. Sahi hai?',
@@ -606,6 +615,15 @@ const MR: Record<ReplyKey, Bilingual> = {
     deva: 'बँक SMS नुसार: {date}, {contractor} ठेकेदाराकडून {paid} मिळाले। आता {contractor} कडे {balance} बाकी। बरोबर आहे?',
     roman: 'Bank SMS nusar: {date}, {contractor} thekedarakadun {paid} milale. Aata {contractor} kade {balance} baaki. Barobar aahe?',
   },
+  yearStory: {
+    deva: 'तुमचं वर्ष: {days} दिवस काम, {earned} कमावले। सर्वात जास्त {contractor} कडे, {cdays} दिवस। {owed} अजूनही बाकी आहे। तुमची भिंत {days} विटांची आहे।',
+    roman: 'Tumcha varsha: {days} divas kaam, {earned} kamavle. Sarvat jaast {contractor} kade, {cdays} divas. {owed} ajunhi baaki aahe. Tumchi bhint {days} vitanchi aahe.',
+  },
+  yearStoryPaid: {
+    deva: 'तुमचं वर्ष: {days} दिवस काम, {earned} कमावले। सर्वात जास्त {contractor} कडे, {cdays} दिवस। सगळे पैसे मिळाले। तुमची भिंत {days} विटांची आहे।',
+    roman: 'Tumcha varsha: {days} divas kaam, {earned} kamavle. Sarvat jaast {contractor} kade, {cdays} divas. Sagle paise milale. Tumchi bhint {days} vitanchi aahe.',
+  },
+  yearEmpty: { deva: 'मागच्या 12 महिन्यांत अजून कोणतंही काम नोंदलेलं नाही।', roman: 'Magchya 12 mahinyant ajun konatahi kaam nondlela nahi.' },
   confirmAgreement: {
     deva: 'पक्की बोलणी: {contractor} ठेकेदार, {site} साइट, रोज {rate}{days}, {date} पासून। बरोबर आहे?',
     roman: 'Pakki bolni: {contractor} thekedar, {site} site, roj {rate}{days}, {date} pasun. Barobar aahe?',
@@ -794,6 +812,9 @@ const EN_TEXT: Record<ReplyKey, string> = {
   linePhoto: '{date}, photo proof',
   chaiLine: 'A word on your rights, with your tea: {line}',
   confirmPaymentBank: 'From the bank SMS: {date}, {paid} received from {contractor}. {contractor} now owes {balance}. Is that right?',
+  yearStory: 'Your year: {days} days of work, {earned} earned. Most with {contractor}, {cdays} days. {owed} is still owed. Your wall is {days} bricks high.',
+  yearStoryPaid: 'Your year: {days} days of work, {earned} earned. Most with {contractor}, {cdays} days. You were paid everything. Your wall is {days} bricks high.',
+  yearEmpty: 'No work is recorded in the last 12 months yet.',
   confirmAgreement: 'Agreed with contractor {contractor} at {site} site: {rate} a day{days}, from {date}. Is that right?',
   confirmAgreementNoSite: 'Agreed with contractor {contractor}: {rate} a day{days}, from {date}. Is that right?',
   agreementSaved: 'Saved. I’ll check every day’s account against this agreement.',
