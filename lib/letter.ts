@@ -1,0 +1,172 @@
+// Complaint letter about unpaid wages, built from the worker's own sealed record. Pure.
+// It is a letter *from the worker*: no official form, letterhead or authority is imitated.
+
+import type { Contractor, Entry, Lang, Worker } from './types';
+import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince } from './money';
+import { devaName } from './parser';
+
+export interface LetterFacts {
+  worker: Pick<Worker, 'name' | 'nameDeva' | 'phone'>;
+  contractor: Contractor;
+  entries: Entry[];
+  today: string;
+  code: string;
+}
+
+export interface Letter {
+  lang: Lang;
+  to: string;
+  recipientHint: string;
+  subject: string;
+  salutation: string;
+  paragraphs: string[];
+  closing: string;
+  applicant: string;
+  signature: string;
+  dateLabel: string;
+  tableTitle: string;
+  columns: [string, string, string, string, string];
+  /** The rows of work and payments for this contractor (undone entries excluded). */
+  rows: Entry[];
+  /** Broken promises, disputed cuts and injuries with this contractor, as sentences. */
+  notes: string[];
+  owed: number;
+  totals: { days: number; earned: number; received: number; owed: number; oldestDays: number };
+}
+
+function fmtDate(iso: string, lang: Lang): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const locale = lang === 'en' ? 'en-IN' : lang === 'mr' ? 'mr-IN' : 'hi-IN';
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+function dates(list: Entry[], lang: Lang, pick: (e: Entry) => string = (e) => e.date): string {
+  return list.map((e) => fmtDate(pick(e), lang)).join(', ');
+}
+
+/** "He promised to pay on 26 November and did not." and the like, in the letter's language. */
+function noteSentences(mine: Entry[], lang: Lang): string[] {
+  const broken = mine.filter((e) => e.kind === 'broken');
+  const cuts = mine.filter((e) => e.kind === 'deduction');
+  const hurt = mine.filter((e) => e.kind === 'incident');
+  const cut = formatINR(cuts.reduce((s, e) => s + (e.amount ?? 0), 0));
+  const due = (e: Entry) => e.dueDate ?? e.date;
+  const out: string[] = [];
+  if (lang === 'en') {
+    if (broken.length) out.push(`The contractor promised to pay on ${dates(broken, lang, due)} and did not keep ${broken.length === 1 ? 'that promise' : 'those promises'}.`);
+    if (cuts.length) out.push(`The contractor also cut ${cut} from my wages without my agreement (${dates(cuts, lang)}). I dispute these cuts.`);
+    if (hurt.length) out.push(`I was injured while working for this contractor on ${dates(hurt, lang)}.`);
+  } else if (lang === 'mr') {
+    if (broken.length) out.push(`ठेकेदाराने ${dates(broken, lang, due)} रोजी पैसे देण्याचे वचन दिले होते, ते पाळले नाही.`);
+    if (cuts.length) out.push(`ठेकेदाराने माझ्या मजुरीतून ${cut} माझ्या संमतीशिवाय कापले (${dates(cuts, lang)}). ही कपात मला मान्य नाही.`);
+    if (hurt.length) out.push(`${dates(hurt, lang)} रोजी या ठेकेदाराच्या कामावर मला दुखापत झाली.`);
+  } else {
+    if (broken.length) out.push(`ठेकेदार ने ${dates(broken, lang, due)} को पैसे देने का वादा किया था, जो पूरा नहीं हुआ।`);
+    if (cuts.length) out.push(`ठेकेदार ने मेरी मज़दूरी में से ${cut} बिना मेरी सहमति के काटे (${dates(cuts, lang)})। मैं इस कटौती से असहमत हूँ।`);
+    if (hurt.length) out.push(`${dates(hurt, lang)} को इस ठेकेदार के काम पर मुझे चोट लगी।`);
+  }
+  return out;
+}
+
+export function buildLetter(f: LetterFacts, lang: Lang): Letter {
+  const mine = activeEntries(f.entries)
+    .filter((e) => e.contractorId === f.contractor.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+  const rows = mine.filter((e) => e.kind === 'work' || e.kind === 'payment');
+  const notes = noteSentences(mine, lang);
+  const work = rows.filter((e) => e.kind === 'work');
+  const earned = work.reduce((s, e) => s + e.agreed, 0);
+  const received = rows.reduce((s, e) => s + e.paid, 0);
+  const owed = balanceFor(f.entries, f.contractor.id).balance;
+  const since = unpaidSince(f.entries, f.contractor.id);
+  const oldestDays = since ? daysBetween(since, f.today) : 0;
+  const from = work[0]?.date ?? f.today;
+  const to = work[work.length - 1]?.date ?? f.today;
+  const sites = Array.from(new Set(work.map((e) => e.site).filter((s): s is string => !!s)));
+  const site = sites.join(', ') || f.contractor.defaultSite || '—';
+
+  const workerHi = f.worker.nameDeva ?? devaName(f.worker.name);
+  const contractorHi = devaName(f.contractor.name, f.contractor.aliases);
+  const v = {
+    name: lang === 'en' ? f.worker.name : workerHi,
+    phone: f.worker.phone,
+    contractor: lang === 'en' ? f.contractor.name : contractorHi,
+    site,
+    days: String(work.length),
+    from: fmtDate(from, lang),
+    to: fmtDate(to, lang),
+    earned: formatINR(earned),
+    received: formatINR(received),
+    owed: formatINR(owed),
+    age: String(oldestDays),
+    code: f.code,
+  };
+  const base = { lang, rows, notes, owed, totals: { days: work.length, earned, received, owed, oldestDays } };
+
+  if (lang === 'en') {
+    return {
+      ...base,
+      to: 'To,',
+      recipientHint: 'Union / Labour office / Helpline (write the name and address)',
+      subject: 'Subject: Complaint about unpaid wages',
+      salutation: 'Sir / Madam,',
+      paragraphs: [
+        `I, ${v.name} (phone ${v.phone}), am a daily-wage worker. I worked for contractor ${v.contractor} at the ${v.site} site for ${v.days} days between ${v.from} and ${v.to}.`,
+        `At the agreed wage I earned ${v.earned} in total, of which I have received only ${v.received}. ${v.owed} is still unpaid, and the oldest amount has been due for ${v.age} days.`,
+        ...notes,
+        `The day-by-day account is below. I recorded and confirmed each entry by voice at the time, and every entry is sealed in a tamper-evident record (verification code ${v.code}).`,
+        `I request your help in getting my unpaid wages of ${v.owed} from the contractor.`,
+      ],
+      closing: 'Thank you.',
+      applicant: `Applicant: ${v.name}`,
+      signature: 'Signature / thumbprint',
+      dateLabel: `Date: ${fmtDate(f.today, lang)}`,
+      tableTitle: 'Day-by-day account',
+      columns: ['Date', 'Site', 'Agreed', 'Received', 'Owed'],
+    };
+  }
+
+  if (lang === 'mr') {
+    return {
+      ...base,
+      to: 'प्रति,',
+      recipientHint: 'युनियन / कामगार कार्यालय / हेल्पलाइन (नाव आणि पत्ता लिहा)',
+      subject: 'विषय: थकीत मजुरी मिळण्याबाबत तक्रार',
+      salutation: 'महोदय / महोदया,',
+      paragraphs: [
+        `मी, ${v.name} (फोन ${v.phone}), रोजंदारी मजूर आहे. मी ठेकेदार ${v.contractor} यांच्याकडे ${v.site} साइटवर ${v.from} ते ${v.to} या काळात ${v.days} दिवस काम केले.`,
+        `ठरलेल्या मजुरीनुसार एकूण ${v.earned} होतात, त्यापैकी मला फक्त ${v.received} मिळाले आहेत. ${v.owed} अजूनही बाकी आहेत, आणि सर्वात जुनी थकबाकी ${v.age} दिवसांपासून आहे.`,
+        ...notes,
+        `खाली प्रत्येक दिवसाचा हिशोब दिला आहे. या नोंदी मी त्याच वेळी माझ्या आवाजात नोंदवल्या आणि पुष्टी केल्या, आणि प्रत्येक नोंद सील केलेली आहे (पडताळणी कोड ${v.code}).`,
+        `ठेकेदाराकडून माझी थकीत मजुरी ${v.owed} मिळवून देण्यासाठी मदत करावी, ही विनंती.`,
+      ],
+      closing: 'धन्यवाद.',
+      applicant: `अर्जदार: ${v.name}`,
+      signature: 'सही / अंगठा',
+      dateLabel: `दिनांक: ${fmtDate(f.today, lang)}`,
+      tableTitle: 'दिवसवार हिशोब',
+      columns: ['तारीख', 'साइट', 'ठरले', 'मिळाले', 'बाकी'],
+    };
+  }
+
+  return {
+    ...base,
+    to: 'सेवा में,',
+    recipientHint: 'यूनियन / श्रम कार्यालय / हेल्पलाइन (नाम और पता लिखें)',
+    subject: 'विषय: बकाया मज़दूरी के भुगतान के लिए शिकायत',
+    salutation: 'महोदय / महोदया,',
+    paragraphs: [
+      `मैं, ${v.name} (फ़ोन ${v.phone}), दिहाड़ी मज़दूर हूँ। मैंने ठेकेदार ${v.contractor} के यहाँ ${v.site} साइट पर ${v.from} से ${v.to} के बीच ${v.days} दिन काम किया।`,
+      `तय मज़दूरी के हिसाब से कुल ${v.earned} बनते थे, जिनमें से मुझे सिर्फ़ ${v.received} मिले हैं। ${v.owed} अभी भी बाकी हैं, और सबसे पुराना बकाया ${v.age} दिन से है।`,
+      ...notes,
+      `नीचे हर दिन का हिसाब दिया गया है। ये एंट्री मैंने उसी समय अपनी आवाज़ से दर्ज और पुष्टि की थीं, और हर एंट्री सील की गई है (सत्यापन कोड ${v.code})।`,
+      `आपसे निवेदन है कि ठेकेदार से मेरी बकाया मज़दूरी ${v.owed} दिलवाने में मदद करें।`,
+    ],
+    closing: 'धन्यवाद।',
+    applicant: `प्रार्थी: ${v.name}`,
+    signature: 'हस्ताक्षर / अंगूठा',
+    dateLabel: `तारीख: ${fmtDate(f.today, lang)}`,
+    tableTitle: 'हर दिन का हिसाब',
+    columns: ['तारीख', 'साइट', 'तय', 'मिले', 'बाकी'],
+  };
+}
