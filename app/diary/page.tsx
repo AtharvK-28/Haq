@@ -12,6 +12,9 @@ import { witnessesFor } from '@/lib/witness';
 import { PhotoButton } from '@/components/PhotoButton';
 import { BrickWall } from '@/components/BrickWall';
 import { HisaabCard } from '@/components/HisaabCard';
+import { MonthCalendar, type DayLine } from '@/components/MonthCalendar';
+import { buildMonths } from '@/lib/calendar';
+import { unpaidByDay } from '@/lib/hotspots';
 import { verifyChain } from '@/lib/chain';
 import { chainOf } from '@/lib/store/queries';
 import { wallBricks } from '@/lib/year';
@@ -82,6 +85,23 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   const visible = s.entries.filter((e) => e.kind !== 'void' && e.kind !== 'photo');
   const shown = (showAll ? visible : visible.filter((e) => e.date >= cutoff)).slice().reverse();
   const hidden = visible.length - shown.length;
+  // The month calendar: what each day shows when tapped (same oldest-first allocation as the calendar).
+  const months = buildMonths(s.entries, today);
+  const left = unpaidByDay(s.entries);
+  const lines: Record<string, DayLine> = {};
+  for (const e of visible) {
+    if (voided.has(e.id)) continue;
+    const detail = noteDetail(e, lang);
+    const who = e.kind === 'nowork' ? kindLabel(e, lang) : names.get(e.contractorId)?.name ?? '—';
+    const what = e.kind === 'nowork' ? detail : [kindLabel(e, lang), detail].filter(Boolean).join(' · ');
+    const owed = left.get(e.id) ?? 0;
+    lines[e.id] =
+      e.kind === 'work'
+        ? { who, what, money: owed > 0 ? `${formatINR(owed)} ${t3(lang, 'बाकी', 'बाकी', 'unpaid')}` : `✓ ${formatINR(e.agreed)}`, tone: owed > 0 ? 'owed' : 'paid' }
+        : e.kind === 'payment'
+          ? { who, what, money: `+${formatINR(e.paid)}`, tone: 'paid' }
+          : { who, what, tone: 'muted' };
+  }
   const groups = new Map<string, typeof shown>();
   for (const e of shown) groups.set(e.date, [...(groups.get(e.date) ?? []), e]);
 
@@ -198,6 +218,8 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
           {t3(lang, `${s.drafts.length} अधूरी एंट्री अगली कॉल पर पूछी जाएगी।`, `${s.drafts.length} अपूर्ण नोंद पुढच्या कॉलवर विचारली जाईल.`, `${s.drafts.length} unconfirmed entr${s.drafts.length === 1 ? 'y' : 'ies'} will be read out on the next call.`)}
         </p>
       )}
+
+      <MonthCalendar months={months} lines={lines} today={today} lang={lang} />
 
       <section aria-label="Entries" className="flex flex-col gap-5">
         <h2 className="text-h2">{t3(lang, 'सब एंट्री', 'सर्व नोंदी', 'All entries')}</h2>
