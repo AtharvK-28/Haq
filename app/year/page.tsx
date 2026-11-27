@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Sparkles } from 'lucide-react';
-import { pageContext, t3 } from '@/lib/store/page';
+import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { verifyChain } from '@/lib/chain';
 import { formatINR } from '@/lib/money';
@@ -136,7 +136,7 @@ export default async function YearPage({ searchParams }: { searchParams: { phone
         <div className="w-[min(92vw,560px)] shrink-0 snap-center">
           <BrickWall bricks={bricks} lang={lang} />
           <div className="mt-3">
-            <HisaabCard data={{ name, bricks, owed: y.owed, code }} lang={lang} />
+            <HisaabCard data={{ name, bricks, owed: y.owed, code, url: verifyUrlFor(code) }} lang={lang} />
           </div>
         </div>
       </div>

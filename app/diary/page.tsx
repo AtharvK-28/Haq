@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { AlertTriangle, BadgeCheck, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
-import { pageContext, t3 } from '@/lib/store/page';
+import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
 import { countWord, renderReply, replyLang } from '@/lib/dialog/replies';
 import { devaName } from '@/lib/parser';
@@ -190,7 +190,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       </Link>
 
       <BrickWall bricks={bricks} lang={lang} />
-      <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code }} lang={lang} />
+      <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code, url: verifyUrlFor(code) }} lang={lang} />
 
       {s.drafts.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 rounded-md bg-info-soft px-4 py-3 text-body">

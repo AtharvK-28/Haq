@@ -3,22 +3,25 @@
 import { useState } from 'react';
 import { Download, ImageIcon, Share2, X } from 'lucide-react';
 import type { Lang } from '@/lib/types';
+import { qrModules } from '@/lib/qr';
 
 export interface CardData {
   name: string;
   bricks: Array<{ date: string; unpaid: number }>;
   owed: number;
   code: string;
+  /** The /verify link for the QR code. */
+  url?: string;
 }
 
 const W = 1080;
 const H = 1350;
 const PER_ROW = 10;
 
-const TEXT: Record<Lang, { app: string; title: string; period: string; days: string; owed: string; paid: string; sealed: string; own: string; target: string }> = {
-  hi: { app: 'मज़दूरी हिसाब', title: 'मेहनत की दीवार', period: 'पिछले 12 महीने', days: 'दिन काम', owed: 'अभी भी बाकी', paid: 'सब चुकता', sealed: 'हर एंट्री सील', own: 'आवाज़ से दर्ज, अपना रिकॉर्ड', target: '90 दिन' },
-  mr: { app: 'मजुरी हिशोब', title: 'कष्टाची भिंत', period: 'मागचे 12 महिने', days: 'दिवस काम', owed: 'अजूनही बाकी', paid: 'सगळं चुकतं', sealed: 'प्रत्येक नोंद सील', own: 'आवाजात नोंदलेलं, स्वतःचं रेकॉर्ड', target: '90 दिवस' },
-  en: { app: 'Mazdoori Hisaab', title: 'My wall of work', period: 'Last 12 months', days: 'days of work', owed: 'still owed', paid: 'all paid', sealed: 'every entry sealed', own: 'Recorded by voice, my own record', target: '90 days' },
+const TEXT: Record<Lang, { app: string; title: string; period: string; days: string; owed: string; paid: string; sealed: string; own: string; target: string; scan: string }> = {
+  hi: { app: 'मज़दूरी हिसाब', title: 'मेहनत की दीवार', period: 'पिछले 12 महीने', days: 'दिन काम', owed: 'अभी भी बाकी', paid: 'सब चुकता', sealed: 'हर एंट्री सील', own: 'आवाज़ से दर्ज, अपना रिकॉर्ड', target: '90 दिन', scan: 'स्कैन करके जाँचें' },
+  mr: { app: 'मजुरी हिशोब', title: 'कष्टाची भिंत', period: 'मागचे 12 महिने', days: 'दिवस काम', owed: 'अजूनही बाकी', paid: 'सगळं चुकतं', sealed: 'प्रत्येक नोंद सील', own: 'आवाजात नोंदलेलं, स्वतःचं रेकॉर्ड', target: '90 दिवस', scan: 'स्कॅन करून तपासा' },
+  en: { app: 'Mazdoori Hisaab', title: 'My wall of work', period: 'Last 12 months', days: 'days of work', owed: 'still owed', paid: 'all paid', sealed: 'every entry sealed', own: 'Recorded by voice, my own record', target: '90 days', scan: 'Scan to verify' },
 };
 
 function inr(n: number): string {
@@ -64,10 +67,31 @@ async function draw(d: CardData, lang: Lang): Promise<Blob> {
   ctx.fillStyle = k.onPrimary;
   ctx.font = font(36, 600);
   ctx.fillText(t.app.toUpperCase(), 72, 96);
+  const textW = d.url ? W - 72 - 72 - 232 - 32 : W - 144;
   ctx.font = font(96, 800);
-  ctx.fillText(d.name, 72, 220);
+  ctx.fillText(d.name, 72, 220, textW);
   ctx.font = font(40, 500);
-  ctx.fillText(`${t.title} · ${t.period}`, 72, 290);
+  ctx.fillText(`${t.title} · ${t.period}`, 72, 290, textW);
+
+  // QR to /verify, top right: dark modules on a light tile so any phone can scan it
+  if (d.url) {
+    const m = qrModules(d.url);
+    const tile = 232;
+    const tx = W - 72 - tile;
+    const ty = 48;
+    ctx.fillStyle = k.surface;
+    rounded(ctx, tx, ty, tile, tile, 16);
+    ctx.fill();
+    const cell = Math.floor((tile - 24) / m.length);
+    const off = (tile - cell * m.length) / 2;
+    ctx.fillStyle = k.text;
+    m.forEach((row, r) => row.forEach((dark, c) => dark && ctx.fillRect(tx + off + c * cell, ty + off + r * cell, cell, cell)));
+    ctx.fillStyle = k.onPrimary;
+    ctx.font = font(26, 600);
+    ctx.textAlign = 'center';
+    ctx.fillText(t.scan, tx + tile / 2, ty + tile + 38);
+    ctx.textAlign = 'left';
+  }
 
   // The wall: running bond, oldest at the bottom
   const area = { x: 72, y: 410, w: W - 144, h: 560 };

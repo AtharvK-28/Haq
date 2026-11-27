@@ -5,6 +5,7 @@ import { FolderOpen, ShieldCheck } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { verifyChain } from '@/lib/chain';
+import { QrCode } from '@/components/QrCode';
 import { buildLetter } from '@/lib/letter';
 import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince, voidedIds } from '@/lib/money';
 import { corroboration } from '@/lib/corroborate';
@@ -172,14 +173,14 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
           </div>
         </section>
 
-        <section className={`mt-8 flex items-start gap-3 rounded-md border-2 p-4 ${check.ok ? 'border-success' : 'border-danger'}`} aria-label="Proof">
+        <section className={`mt-8 flex flex-wrap items-start gap-3 rounded-md border-2 p-4 ${check.ok ? 'border-success' : 'border-danger'}`} aria-label="Proof">
           <ShieldCheck className={`mt-0.5 shrink-0 ${check.ok ? 'text-success' : 'text-danger'}`} size={24} aria-hidden />
-          <div className="text-body">
+          <div className="min-w-0 flex-1 basis-56 text-body">
             <p className="font-semibold">
               {t3(lang, '3. सबूत', '3. पुरावा', '3. Proof')}: <span className="font-mono">{check.code}</span> · {check.ok ? t3(lang, 'रिकॉर्ड अखंड', 'रेकॉर्ड अखंड', 'record intact') : t3(lang, 'रिकॉर्ड टूटा', 'रेकॉर्ड तुटला', 'record broken')}
             </p>
             <p className="text-ink-muted">
-              {t3(lang, 'जाँचें', 'तपासा', 'Check it')}: {verifyUrl}
+              {t3(lang, 'जाँचें', 'तपासा', 'Check it')}: <span className="break-all">{verifyUrl}</span>
             </p>
             {earliestAnchor && (
               <p className="text-ink-muted">
@@ -197,6 +198,7 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
               {t3(lang, 'न्यूनतम मज़दूरी', 'किमान मजुरी', 'Minimum wage')}: {min.label} · {min.source}
             </p>
           </div>
+          <div className="ml-auto"><QrCode value={verifyUrl} caption={t3(lang, 'स्कैन करके जाँचें', 'स्कॅन करून तपासा', 'Scan to verify')} /></div>
         </section>
 
         <section className="mt-8 grid gap-6 sm:grid-cols-2">

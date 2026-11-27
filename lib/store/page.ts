@@ -1,6 +1,6 @@
 // Shared setup for server-rendered pages: who is calling, in which language, and is the diary unlocked.
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { readDB } from './db';
 import { sessionFor } from './queries';
 import { LANG_COOKIE, PHONE_COOKIE, UNLOCK_COOKIE } from './auth';
@@ -16,6 +16,12 @@ export async function pageContext(searchParams: { phone?: string; lang?: string 
   const raw = searchParams.lang ?? c.get(LANG_COOKIE)?.value ?? session.worker?.lang;
   const lang: Lang = raw === 'mr' || raw === 'en' ? raw : 'hi';
   return { db, phone, session, lang };
+}
+
+/** The public link that checks a verification code (printed and in the QR codes). */
+export function verifyUrlFor(code: string): string {
+  const h = headers();
+  return `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host') ?? 'localhost:3000'}/verify?code=${encodeURIComponent(code)}`;
 }
 
 /** Pick the right string for the page language: Hindi, Marathi or English. */

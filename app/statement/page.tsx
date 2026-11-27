@@ -5,6 +5,7 @@ import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { UNION_COOKIE, unionFromToken } from '@/lib/store/union-auth';
 import { verifyChain } from '@/lib/chain';
+import { QrCode } from '@/components/QrCode';
 import { corroboration } from '@/lib/corroborate';
 import { monthLabel, statementText, WELFARE_DAYS, workDays } from '@/lib/workdays';
 import { memberEntries } from '@/lib/union';
@@ -190,9 +191,12 @@ export default async function StatementPage({ searchParams }: { searchParams: { 
           </div>
         </section>
 
-        <p className="mt-8 border-t border-paper-line pt-3 text-caption text-ink-muted">
-          {tx.disclaimer} {t3(lang, 'सत्यापन', 'पडताळणी', 'Verification')}: <span className="font-mono font-semibold">{code}</span> · {verifyUrl}
-        </p>
+        <div className="mt-8 flex items-end justify-between gap-4 border-t border-paper-line pt-3">
+          <p className="text-caption text-ink-muted">
+            {tx.disclaimer} {t3(lang, 'सत्यापन', 'पडताळणी', 'Verification')}: <span className="font-mono font-semibold">{code}</span> · <span className="break-all">{verifyUrl}</span>
+          </p>
+          <QrCode value={verifyUrl} size={88} caption={t3(lang, 'स्कैन करके जाँचें', 'स्कॅन करून तपासा', 'Scan to verify')} />
+        </div>
       </article>
     </PageBody>
   );

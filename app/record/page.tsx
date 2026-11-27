@@ -5,6 +5,7 @@ import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { balanceFor, formatINR, voidedIds } from '@/lib/money';
 import { verifyChain } from '@/lib/chain';
+import { QrCode } from '@/components/QrCode';
 import { devaName } from '@/lib/parser';
 import { LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
@@ -200,9 +201,9 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
               </section>
             )}
 
-            <section className={`mt-6 flex items-start gap-3 rounded-md border-2 p-4 ${check.ok ? 'border-success' : 'border-danger'}`} aria-label="Record verification">
+            <section className={`mt-6 flex flex-wrap items-start gap-3 rounded-md border-2 p-4 ${check.ok ? 'border-success' : 'border-danger'}`} aria-label="Record verification">
               {check.ok ? <ShieldCheck className="mt-0.5 shrink-0 text-success" size={24} aria-hidden /> : <ShieldAlert className="mt-0.5 shrink-0 text-danger" size={24} aria-hidden />}
-              <div>
+              <div className="min-w-0 flex-1 basis-56">
                 <p className="text-body-lg font-semibold">
                   <span lang="hi">सत्यापन कोड</span> · Verification code: <span className="tabular font-mono">{check.code}</span>
                 </p>
@@ -210,11 +211,14 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
                   <p className="text-body text-ink-muted">
                     All {check.count} entries are sealed in a hash chain. Each entry&apos;s seal covers the one before it, so no past entry has been changed, removed or reordered since it was saved.
                     Mistakes are undone by adding a cancelling entry, never by deleting. {backed > 0 && `${backed} work days are also recorded by co-workers at the same site. `}Anyone can check this code at{' '}
-                    <span className="font-mono">{verifyUrl}</span>.
+                    <span className="break-all font-mono">{verifyUrl}</span>.
                   </p>
                 ) : (
                   <p className="text-body font-semibold text-danger">Warning: entry {check.brokenAt} was changed after it was saved. Entries from that point on cannot be trusted.</p>
                 )}
+              </div>
+              <div className="ml-auto">
+                <QrCode value={verifyUrl} caption="स्कैन करके जाँचें · Scan to verify" />
               </div>
             </section>
 

@@ -5,6 +5,7 @@ import { FileSignature } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { verifyChain } from '@/lib/chain';
+import { QrCode } from '@/components/QrCode';
 import { buildLetter } from '@/lib/letter';
 import { formatINR } from '@/lib/money';
 import { todayIST } from '@/lib/today';
@@ -125,9 +126,12 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
           </div>
         </div>
 
-        <p className="mt-10 border-t border-paper-line pt-3 text-caption text-ink-muted">
-          {t3(lang, 'सत्यापन', 'पडताळणी', 'Verification')}: <span className="font-mono font-semibold">{code}</span> · {verifyUrl}
-        </p>
+        <div className="mt-10 flex items-end justify-between gap-4 border-t border-paper-line pt-3">
+          <p className="break-all text-caption text-ink-muted">
+            {t3(lang, 'सत्यापन', 'पडताळणी', 'Verification')}: <span className="font-mono font-semibold">{code}</span> · {verifyUrl}
+          </p>
+          <QrCode value={verifyUrl} size={88} caption={t3(lang, 'स्कैन करके जाँचें', 'स्कॅन करून तपासा', 'Scan to verify')} />
+        </div>
       </article>
     </PageBody>
   );
