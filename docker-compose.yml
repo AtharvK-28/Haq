@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - DATA_DIR=/app/data
+      # Free Hindi/Marathi voices from the tts service below. If it is down, the browser voice speaks.
+      - TTS_URL=http://tts:5000
+    # Optional keys (LLM upgrade). The app runs fully without a .env file.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional: free, offline Piper voices for Hindi and Marathi. Not required for the app to start.
+  # First start downloads the voices (~140 MB) into ./data/voices; later starts reuse them.
+  tts:
+    build: ./tts
+    environment:
+      - VOICE_DIR=/voices
+    volumes:
+      - ./data/voices:/voices
+    restart: unless-stopped
