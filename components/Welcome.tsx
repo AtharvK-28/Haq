@@ -1,0 +1,144 @@
+'use client';
+
+import { AlertTriangle, Lock, Sparkles, UserPlus } from 'lucide-react';
+import type { SessionData } from '@/lib/store/queries';
+import { formatINR, overdue } from '@/lib/money';
+import { devaName } from '@/lib/parser';
+import { todayLocal } from '@/lib/today';
+import type { Lang } from '@/lib/types';
+
+const TRY: Record<Lang, Array<{ say: string; show: string }>> = {
+  hi: [
+    { say: 'Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile', show: '“आज रमेश की साइट पे काम किया, 650 तय, 200 मिले”' },
+    { say: 'Ramesh ka kitna baaki hai?', show: '“रमेश का कितना बाकी है?”' },
+    { say: 'is hafte ka hisaab sunao', show: '“इस हफ़्ते का हिसाब सुनाओ”' },
+    { say: 'Ramesh ki shikayat banao', show: '“रमेश की शिकायत बनाओ”' },
+  ],
+  mr: [
+    { say: 'आज रमेश ठेकेदाराकडे काम केलं साडे सहाशे ठरले दोनशे मिळाले', show: '“आज रमेशकडे काम केलं, 650 ठरले, 200 मिळाले”' },
+    { say: 'रमेशकडे किती बाकी आहे', show: '“रमेशकडे किती बाकी आहे?”' },
+    { say: 'या आठवड्याचा हिशोब सांगा', show: '“या आठवड्याचा हिशोब सांगा”' },
+    { say: 'रमेशची तक्रार अर्ज बनवा', show: '“रमेशची तक्रार बनवा”' },
+  ],
+  en: [
+    { say: 'I worked for Ramesh at Borivali site, 650 agreed, 200 received', show: '“Worked for Ramesh, 650 agreed, 200 received”' },
+    { say: 'how much does Ramesh owe me?', show: '“How much does Ramesh owe me?”' },
+    { say: 'tell me this week’s summary', show: '“Tell me this week’s summary”' },
+    { say: 'make a complaint letter about Ramesh', show: '“Make a complaint letter about Ramesh”' },
+  ],
+};
+
+const T = {
+  hi: { hello: (n: string) => `नमस्ते ${n} भाई`, owed: 'कुल बाकी', none: 'अभी कुछ बाकी नहीं', overdue: (d: number) => `${d} दिन से बाकी`, tryTitle: 'आप बोल सकते हैं', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।' },
+  mr: { hello: (n: string) => `नमस्कार ${n} भाऊ`, owed: 'एकूण बाकी', none: 'आत्ता काही बाकी नाही', overdue: (d: number) => `${d} दिवसांपासून बाकी`, tryTitle: 'तुम्ही सांगू शकता', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।' },
+  en: { hello: (n: string) => `Hello, ${n}`, owed: 'Total owed to you', none: 'Nothing pending right now', overdue: (d: number) => `unpaid for ${d} days`, tryTitle: 'Try saying', locked: 'This diary has a PIN. Start the call and say it.', fresh: 'New number. Start the call and you’ll be asked your name.' },
+} as const;
+
+/** Before the call: who's calling, what's owed, what's overdue, and what you can say. */
+export function Welcome({ session, phone, lang, onSay }: { session: SessionData | null; phone: string; lang: Lang; onSay: (t: string) => void }) {
+  const t = T[lang];
+  const w = session?.worker;
+  const name = w ? (lang === 'en' ? w.name : w.nameDeva ?? devaName(w.name)) : '';
+  const late = session && !session.locked ? overdue(session.entries, session.contractors, todayLocal()) : [];
+  const owing = session?.balances.byContractor.filter((b) => b.balance > 0) ?? [];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="brick-on-primary rise rounded-xl px-5 pb-5 pt-6 text-on-primary shadow-lift md:px-7 md:pb-7 md:pt-8">
+        {!session ? (
+          <div className="flex flex-col gap-3" aria-busy="true">
+            <div className="h-8 w-48 animate-pulse rounded-md bg-white/20" />
+            <div className="h-12 w-40 animate-pulse rounded-md bg-white/20" />
+          </div>
+        ) : !w ? (
+          <div className="flex items-start gap-3">
+            <UserPlus className="mt-1 shrink-0" size={26} aria-hidden />
+            <div>
+              <p className="text-h2">{lang === 'en' ? 'Welcome' : lang === 'mr' ? 'स्वागत आहे' : 'स्वागत है'}</p>
+              <p className="mt-1 text-body opacity-90">{t.fresh}</p>
+              <p className="tabular mt-2 text-caption opacity-75">{phone}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-end">
+            <div>
+              <p className="text-[26px] font-bold leading-tight tracking-tight">{t.hello(name)}</p>
+              <p className="tabular text-caption opacity-75">{w.phone}</p>
+              {session.locked ? (
+                <p className="mt-4 flex items-center gap-2 rounded-md bg-black/15 px-3 py-2 text-body">
+                  <Lock size={18} aria-hidden /> {t.locked}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-6 text-label uppercase opacity-80">{t.owed}</p>
+                  <p className="tabular text-[52px] font-extrabold leading-[1.02] tracking-tight md:text-[60px]">
+                    {session.balances.total > 0 ? formatINR(session.balances.total) : '₹0'}
+                  </p>
+                  {owing.length === 0 && <p className="mt-1 text-body opacity-90">{t.none}</p>}
+                  {owing.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
+                      {owing.map((b) => (
+                        <span key={b.id} className="tabular rounded-full bg-black/15 px-3 py-1 text-caption font-semibold">
+                          {b.name} {formatINR(b.balance)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            {!session.locked && owing.length > 0 && (
+              <ul className="hidden flex-col divide-y divide-white/15 rounded-lg bg-black/15 px-4 py-1 backdrop-blur-sm sm:flex">
+                {owing.map((b) => (
+                  <li key={b.id} className="flex items-baseline justify-between gap-6 py-2.5">
+                    <span className="font-semibold">
+                      {b.name}
+                      {b.site && <span className="block text-caption font-normal opacity-75">{b.site}</span>}
+                    </span>
+                    <span className="tabular text-body-lg font-bold">{formatINR(b.balance)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {late.length > 0 && (
+        <section className="rise rise-1 flex items-start gap-3 rounded-lg bg-warning-soft px-4 py-3" aria-label="Overdue wages">
+          <AlertTriangle className="mt-0.5 shrink-0 text-warning" size={20} aria-hidden />
+          <div className="text-body">
+            {late.map((o) => {
+              const c = session?.contractors.find((x) => x.id === o.contractorId);
+              return (
+                <p key={o.contractorId}>
+                  <span className="font-semibold">{c?.name}</span> · <span className="tabular font-semibold text-owed">{formatINR(o.balance)}</span> {t.overdue(o.days)}
+                </p>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {w && !session?.locked && (
+        <section className="rise rise-2" aria-label={t.tryTitle}>
+          <p className="mb-2 flex items-center gap-1.5 text-label uppercase text-muted">
+            <Sparkles size={14} aria-hidden /> {t.tryTitle}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {TRY[lang].map((x) => (
+              <button
+                key={x.say}
+                type="button"
+                onClick={() => onSay(x.say)}
+                className="press rounded-md bg-surface px-4 py-3 text-left text-body shadow-card hover:text-primary"
+              >
+                {x.show}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

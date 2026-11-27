@@ -1,0 +1,273 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens (DESIGN_SYSTEM.md §2): cement, brick, safety yellow. */
+:root {
+  --bg: #f6f3ee;
+  --surface: #ffffff;
+  --surface-2: #efeae2;
+  --border: #d9d2c7;
+  --text: #1f1b16;
+  --text-muted: #5e564c;
+  --primary: #b5481f;
+  --primary-hover: #983a16;
+  --on-primary: #ffffff;
+  --accent: #f2b705;
+  --success: #1e7b4f;
+  --warning: #b7791f;
+  --danger: #b42318;
+  --info: #2f5d8a;
+  --money-owed: #b42318;
+  --money-paid: #1e7b4f;
+  /* Shadows carry the warm hue of the page instead of flat black. */
+  --shadow-rgb: 72 40 18;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #15120f; --surface: #1e1a16; --surface-2: #2a251f; --border: #3a332b;
+    --text: #f3eee7; --text-muted: #b5aa9c;
+    --primary: #e0693a; --primary-hover: #f07d4e; --on-primary: #1a0e08;
+    --accent: #ffd23f; --success: #3fbf83; --warning: #e3a53b; --danger: #f0605a; --info: #7fb0e0;
+    --money-owed: #f0605a; --money-paid: #3fbf83;
+    --shadow-rgb: 0 0 0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #15120f; --surface: #1e1a16; --surface-2: #2a251f; --border: #3a332b;
+  --text: #f3eee7; --text-muted: #b5aa9c;
+  --primary: #e0693a; --primary-hover: #f07d4e; --on-primary: #1a0e08;
+  --accent: #ffd23f; --success: #3fbf83; --warning: #e3a53b; --danger: #f0605a; --info: #7fb0e0;
+  --money-owed: #f0605a; --money-paid: #3fbf83;
+  --shadow-rgb: 0 0 0;
+  color-scheme: dark;
+}
+
+/* Soft tints derived from the tokens, so they follow dark mode automatically. */
+:root {
+  /* Printed documents stay ink-on-paper in dark mode too. */
+  --paper: #ffffff;
+  --ink: #1f1b16;
+  --ink-muted: #5e564c;
+  --paper-line: #d9d2c7;
+  --primary-soft: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  --info-soft: color-mix(in srgb, var(--info) 11%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+body {
+  font-family: Mukta, 'Noto Sans Devanagari', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible 3px accent focus ring everywhere (accessibility checklist). */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* A very light grain so large surfaces don't feel sterile (sun-readable: 3% only). */
+.grain::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.brick-motif {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.04' stroke-width='2'%3E%3Cpath d='M0 1h48M0 13h48M1 1v12M25 13v12M24 1v12M48 13v12'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Hero surface: deep brick with a warm glow; the brick course only whispers in one corner. */
+.brick-on-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 55%),
+    radial-gradient(70% 90% at 0% 100%, color-mix(in srgb, #000 22%, transparent) 0%, transparent 60%),
+    linear-gradient(155deg, var(--primary) 0%, var(--primary-hover) 100%);
+}
+.brick-on-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.10' stroke-width='1.5'%3E%3Cpath d='M0 1h56M0 15h56M1 1v14M29 15v14M28 1v14M56 15v14'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(60% 80% at 100% 100%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(60% 80% at 100% 100%, #000 0%, transparent 70%);
+}
+
+@keyframes listen-pulse {
+  0% { box-shadow: 0 0 0 8px var(--accent); }
+  50% { box-shadow: 0 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent); }
+  100% { box-shadow: 0 0 0 8px var(--accent); }
+}
+.mic-listening {
+  animation: listen-pulse 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: spin 900ms linear infinite;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise {
+  animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rise-1 { animation-delay: 40ms; }
+.rise-2 { animation-delay: 90ms; }
+.rise-3 { animation-delay: 140ms; }
+.rise-4 { animation-delay: 190ms; }
+
+.press {
+  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms, border-color 200ms, color 200ms, box-shadow 200ms;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Hide scrollbars on horizontal chip rows but keep them scrollable. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* The brick wall (diary): one brick per day of work, laid in a running bond, oldest at the bottom. */
+.brick-wall {
+  display: grid;
+  grid-template-columns: repeat(21, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), 16px);
+  gap: 3px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.brick {
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 82%, #fff) 0%, var(--primary) 55%, var(--primary-hover) 100%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, #000 18%, transparent);
+  animation: brick-lay 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.brick-b { filter: saturate(0.9) brightness(0.96); }
+.brick-c { filter: saturate(1.05) brightness(1.04); }
+/* Unpaid: an empty brick glowing red, until the money comes. */
+.brick-unpaid {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--danger), 0 0 8px color-mix(in srgb, var(--danger) 55%, transparent);
+  animation: brick-lay 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both, brick-glow 1800ms ease-in-out 1.4s infinite;
+}
+.brick-target {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 6px padding + 9 courses of 16px and 3px gaps */
+  bottom: calc(6px + var(--course) * 19px - 2px);
+  border-top: 2px dashed var(--accent);
+  pointer-events: none;
+  z-index: 1;
+}
+.brick-target span {
+  position: absolute;
+  right: 6px;
+  top: -20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.brick-target em {
+  font-style: normal;
+}
+@media (max-width: 640px) {
+  /* Narrow: just "90", so the tag doesn't cover a brick. */
+  .brick-target em {
+    display: none;
+  }
+}
+@keyframes brick-lay {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes brick-glow {
+  0%, 100% { box-shadow: inset 0 0 0 2px var(--danger), 0 0 6px color-mix(in srgb, var(--danger) 40%, transparent); }
+  50% { box-shadow: inset 0 0 0 2px var(--danger), 0 0 12px color-mix(in srgb, var(--danger) 75%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .mic-listening {
+    animation: none;
+    box-shadow: 0 0 0 8px var(--accent);
+  }
+  .spin,
+  .rise,
+  .brick,
+  .brick-unpaid {
+    animation: none;
+  }
+  * {
+    transition-duration: 0ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .grain::before {
+    display: none;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
