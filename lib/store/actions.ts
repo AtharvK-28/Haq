@@ -1,0 +1,137 @@
+// What a call can change, shared by the web API routes and the phone line (IVR). Server only.
+// Each function works on a DB inside mutateDB, for a worker who is already allowed to act
+// (unlocked in the browser, or past the PIN on the phone).
+
+import type { Contractor, DB, Entry, EntryKind, Worker } from '../types';
+import { sealEntry } from '../chain';
+import { voidedIds } from '../money';
+import { corroborationFor } from '../corroborate';
+import { findCoworker } from '../witness';
+
+// 'photo' entries are only made by /api/photo, which hashes the picture itself.
+const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'void'];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validAmount(n: unknown): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 10_000_000;
+}
+
+/** Shape checks before anything is stored. Returns an error message, or undefined. */
+export function checkEntry(entry: Entry | undefined): string | undefined {
+  if (!entry) return 'entry is required';
+  if (entry.confirmed !== true) return 'only voice-confirmed entries can be saved';
+  if (!KINDS.includes(entry.kind)) return 'unknown entry kind';
+  if (!validAmount(entry.agreed) || !validAmount(entry.paid)) return 'amounts must be whole rupees';
+  for (const k of ['amount', 'overtime', 'hours'] as const) {
+    if (entry[k] !== undefined && !validAmount(entry[k])) return `${k} must be a whole number`;
+  }
+  if (!DATE.test(entry.date) || (entry.dueDate !== undefined && !DATE.test(entry.dueDate))) return 'dates must be YYYY-MM-DD';
+  if (entry.bankRef !== undefined && !/^[A-Za-z0-9]{6,40}$/.test(entry.bankRef)) return 'bankRef must be 6–40 letters or digits';
+  return undefined;
+}
+
+export type Saved = Entry & { corroborations?: number };
+
+/**
+ * Seal a voice-confirmed entry into the worker's chain (and add the new contractor it introduces).
+ * Append-only: an undo arrives as kind 'void'. A retry of something already saved returns it.
+ */
+export function saveEntry(db: DB, worker: Worker, entry: Entry, contractor?: Contractor): Saved | string {
+  if (entry.workerId !== worker.id) return 'unknown worker';
+  // Only work and payments move money; the other kinds are notes.
+  if (entry.kind !== 'work' && entry.kind !== 'payment') {
+    entry.agreed = 0;
+    entry.paid = 0;
+  }
+  const chain = db.entries.filter((e) => e.workerId === worker.id);
+  let needsContractor = entry.kind !== 'nowork';
+  if (entry.kind === 'void') {
+    const target = chain.find((e) => e.id === entry.voids);
+    if (!target || target.kind === 'void') return 'nothing to undo';
+    if (voidedIds(chain).has(target.id)) return 'already undone';
+    needsContractor = target.kind !== 'nowork';
+    entry.contractorId = target.contractorId;
+  }
+  if (entry.kind === 'broken' && !chain.some((e) => e.id === entry.promiseId && e.kind === 'promise')) return 'unknown promise';
+  if (entry.kind === 'nowork') entry.contractorId = '';
+
+  if (contractor && contractor.workerId === worker.id && !db.contractors.some((x) => x.id === contractor.id)) {
+    db.contractors.push({ id: contractor.id, workerId: contractor.workerId, name: contractor.name, aliases: contractor.aliases ?? [], defaultSite: contractor.defaultSite });
+  }
+  if (needsContractor && !db.contractors.some((x) => x.id === entry.contractorId)) return 'unknown contractor';
+  const same = entry.id ? chain.find((x) => x.id === entry.id) : undefined;
+  if (same && same.kind === entry.kind && same.date === entry.date && same.createdAt === entry.createdAt) return { ...same, corroborations: 0 };
+
+  const e: Entry = { ...entry, id: entry.id || `e_${Date.now()}` };
+  for (const k of ['missing', 'contractorName', 'days', 'hash', 'prevHash', 'audioUrl'] as const) delete e[k];
+  if (db.entries.some((x) => x.id === e.id)) e.id = `${e.id}_${Math.random().toString(36).slice(2, 6)}`;
+  const sealed = sealEntry(e, chain);
+  db.entries.push(sealed);
+  // How many co-workers recorded the same day at the same site (only among workers who share).
+  return { ...sealed, corroborations: sealed.kind === 'work' ? corroborationFor(db, sealed) : 0 };
+}
+
+/** "Imran bhi wahan tha": ask a co-worker of the same union, on their own next call. */
+export function requestWitness(db: DB, from: Worker, entryId: string, name: string, nameDeva?: string): { ok: boolean; name?: string; nameDeva?: string } {
+  const entry = db.entries.find((e) => e.id === entryId && e.workerId === from.id && e.kind === 'work');
+  if (!entry) return { ok: false, name };
+  const to = findCoworker(db, from, name) ?? (nameDeva ? findCoworker(db, from, nameDeva) : undefined);
+  if (!to) return { ok: false, name };
+  const list = (db.witnesses ??= []);
+  if (!list.some((r) => r.entryId === entry.id && r.toWorkerId === to.id)) {
+    list.push({ id: `wr_${Date.now().toString(36)}_${list.length}`, entryId: entry.id, fromWorkerId: from.id, toWorkerId: to.id, status: 'pending', createdAt: new Date().toISOString() });
+  }
+  return { ok: true, name: to.name, nameDeva: to.nameDeva };
+}
+
+export function answerWitness(db: DB, me: Worker, id: string, yes: boolean): boolean {
+  const r = db.witnesses?.find((x) => x.id === id);
+  if (!r || r.toWorkerId !== me.id || r.status !== 'pending') return false;
+  r.status = yes ? 'yes' : 'no';
+  r.answeredAt = new Date().toISOString();
+  return true;
+}
+
+/** A gang leader's day: offer it to each named crew member of the same union. */
+export function requestCrew(db: DB, from: Worker, entryId: string, names: string[]): { found: Array<{ name: string; nameDeva?: string }>; missing: string[] } {
+  const entry = db.entries.find((e) => e.id === entryId && e.workerId === from.id && e.kind === 'work');
+  if (!entry) return { found: [], missing: names };
+  const found: Array<{ name: string; nameDeva?: string }> = [];
+  const missing: string[] = [];
+  const list = (db.crew ??= []);
+  for (const n of names.slice(0, 12)) {
+    const to = findCoworker(db, from, n);
+    if (!to) {
+      missing.push(n);
+      continue;
+    }
+    if (!found.some((f) => f.name === to.name)) found.push({ name: to.name, nameDeva: to.nameDeva });
+    if (!list.some((r) => r.entryId === entry.id && r.toWorkerId === to.id)) {
+      list.push({ id: `cr_${Date.now().toString(36)}_${list.length}`, entryId: entry.id, fromWorkerId: from.id, toWorkerId: to.id, status: 'pending', createdAt: new Date().toISOString() });
+    }
+  }
+  return { found, missing };
+}
+
+export function answerCrew(db: DB, me: Worker, id: string, yes: boolean): boolean {
+  const r = db.crew?.find((x) => x.id === id);
+  if (!r || r.toWorkerId !== me.id || r.status !== 'pending') return false;
+  r.status = yes ? 'yes' : 'no';
+  return true;
+}
+
+/** "Sab milke": a member's private yes/no to complaining together about one contractor. */
+export function pledge(db: DB, w: Worker, key: string, yes: boolean): boolean {
+  if (!w.unionId || !w.shareWithUnion) return false;
+  const k = key.slice(0, 40);
+  db.pledges = [...(db.pledges ?? []).filter((p) => !(p.key === k && p.workerId === w.id)), { key: k, workerId: w.id, yes, at: new Date().toISOString() }];
+  return true;
+}
+
+/** Remember that an escalation step was offered, so it is asked only once. */
+export function escalate(db: DB, w: Worker, contractorId: string, stage: number): boolean {
+  if (stage !== 15 && stage !== 30) return false;
+  if (!db.contractors.some((c) => c.id === contractorId && c.workerId === w.id)) return false;
+  w.escalated = { ...(w.escalated ?? {}), [contractorId]: stage };
+  return true;
+}
