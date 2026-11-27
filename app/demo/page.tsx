@@ -117,6 +117,7 @@ const PAPERS: Array<[string, string, string]> = [
   ['/home-note', 'Note for home', 'The week as a voice note for the family'],
   ['/statement', 'Work-day statement', '90 days for the welfare board, with schemes'],
   ['/phone', 'Keypad phone', 'The same call on an ₹800 phone'],
+  ['/settings', 'Evening reminder', 'Settings → turn it on, then “Test it now”'],
 ];
 
 function nextSaturday(from: string): string {

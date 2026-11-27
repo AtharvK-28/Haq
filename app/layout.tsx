@@ -5,6 +5,7 @@ import { SettingsProvider } from '@/components/shell/SettingsProvider';
 import { AppShell } from '@/components/shell/AppShell';
 import { OfflineSupport } from '@/components/shell/OfflineSupport';
 import { DemoBar } from '@/components/shell/DemoBar';
+import { ReminderAgent } from '@/components/shell/ReminderAgent';
 import { DEMO_PHONE } from '@/lib/seed';
 import type { Lang } from '@/lib/types';
 
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SettingsProvider initialPhone={phone ? decodeURIComponent(phone) : DEMO_PHONE} initialLang={initialLang}>
           <OfflineSupport />
           <DemoBar />
+          <ReminderAgent />
           <AppShell>{children}</AppShell>
         </SettingsProvider>
       </body>

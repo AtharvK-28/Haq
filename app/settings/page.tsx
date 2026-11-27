@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Bot, KeyRound, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
+import { ArrowRight, BellRing, Bot, KeyRound, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
+import { notify, reminderOn, setReminder } from '@/lib/reminder';
 import { useSettings } from '@/components/shell/SettingsProvider';
 import { LangSwitch } from '@/components/LangSwitch';
 import { PageBody, PageHeader } from '@/components/Page';
@@ -33,8 +34,54 @@ const VOICE_TEXT: Record<VoiceKind, string> = {
   none: 'No voice: captions only',
 };
 
+/** "Aaj ka hisaab likhwaya?" at 7 pm, only if nothing was logged that day. Off unless the worker turns it on. */
+function Reminder({ phone, lang }: { phone: string; lang: Lang }) {
+  const [on, setOn] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => setOn(reminderOn()), []);
+  const toggle = async () => {
+    const r = await setReminder(!on, phone, lang);
+    setOn(r === 'on');
+    setNote(
+      r === 'denied'
+        ? 'Notifications are blocked for this site. Allow them in the browser settings, then try again.'
+        : r === 'unsupported'
+          ? 'This browser can’t show notifications.'
+          : r === 'on'
+            ? 'On. You’ll be reminded at 7 pm on days with nothing logged.'
+            : 'Off.',
+    );
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-body">
+        <span lang="hi">शाम 7 बजे, अगर उस दिन कुछ नहीं लिखवाया तो एक याद।</span> <span className="text-muted">At 7 pm, one reminder on days with nothing logged.</span>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void toggle()}
+          aria-pressed={on}
+          className={`press flex min-h-12 items-center gap-2 rounded-full px-5 font-semibold ${on ? 'bg-primary text-on-primary hover:bg-primary-hover' : 'bg-surface-2 hover:text-primary'}`}
+        >
+          <BellRing size={18} aria-hidden /> {on ? 'चालू · On' : 'बंद · Off'}
+        </button>
+        {on && (
+          <button type="button" onClick={() => void notify(lang).then((ok) => setNote(ok ? 'Sent a test reminder.' : 'Could not show a notification.'))} className="press min-h-12 rounded-full px-4 font-semibold text-muted hover:text-text">
+            Test it now
+          </button>
+        )}
+      </div>
+      {note && <p className="text-caption text-muted" role="status">{note}</p>}
+      <p className="text-caption text-muted">
+        No server sends this: the app reminds you while it’s open, and the installed app is woken by the browser about once a day (the browser picks the exact time). Opening the app after 7 pm shows the reminder too.
+      </p>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
-  const { phone, setPhone } = useSettings();
+  const { phone, setPhone, lang } = useSettings();
   const [draftPhone, setDraftPhone] = useState(phone);
   const [voices, setVoices] = useState<Voices | null>(null);
   const [health, setHealth] = useState<{ llm: boolean; store: string } | null>(null);
@@ -174,6 +221,10 @@ export default function SettingsPage() {
         <Link href="/union" className="self-start text-caption text-primary underline underline-offset-4">
           Are you a union office? Open the union console
         </Link>
+      </Section>
+
+      <Section icon={<BellRing size={18} aria-hidden />} title={<>शाम की याद · Evening reminder</>}>
+        <Reminder phone={phone} lang={lang} />
       </Section>
 
       <Section icon={<Bot size={18} aria-hidden />} title={<>समझने का तरीका · Understanding</>}>

@@ -4,6 +4,7 @@ import { parse } from '@/lib/parser';
 import { initialState, reduce, agreementFor, type DialogState, type Effect } from '@/lib/dialog/machine';
 import { seedDB, seedNaka, DEMO_PHONE } from '@/lib/seed';
 import { wallBricks, yearReview } from '@/lib/year';
+import { loggedOn, msUntil, REMIND_HOUR, REMIND_TEXT } from '@/lib/reminder';
 import { buildLetter } from '@/lib/letter';
 import { kindLabel, noteDetail } from '@/lib/entryLabel';
 import type { Entry } from '@/lib/types';
@@ -103,5 +104,26 @@ describe('mera saal: the year in review', () => {
     const effects = call.run('mera saal');
     expect(effects).toContainEqual({ type: 'openYear' });
     expect(said(effects)[0]).toBe('Aapka saal: 4 din kaam, ₹2,600 kamaye. Sabse zyada Ramesh ke saath, 3 din. ₹1,200 abhi bhi baaki hai. Aapki deewar 4 eent ki hai.');
+  });
+});
+
+describe('the evening reminder', () => {
+  it('knows whether anything was logged on a day', () => {
+    const db = seedDB(TODAY);
+    expect(loggedOn(db.entries, '2026-11-25')).toBe(true);
+    expect(loggedOn(db.entries, TODAY)).toBe(false);
+    const noWork: Entry = { id: 'n1', workerId: 'w', contractorId: '', kind: 'nowork', date: TODAY, agreed: 0, paid: 0, transcript: '', confirmed: true, createdAt: `${TODAY}T09:00:00.000Z` };
+    expect(loggedOn([...db.entries, noWork], TODAY)).toBe(true);
+  });
+
+  it('waits until the next 7 pm', () => {
+    const at = (h: number, m = 0) => new Date(2026, 10, 27, h, m, 0, 0);
+    expect(msUntil(REMIND_HOUR, at(18, 30))).toBe(30 * 60 * 1000);
+    expect(msUntil(REMIND_HOUR, at(19, 0))).toBe(24 * 60 * 60 * 1000);
+    expect(msUntil(REMIND_HOUR, at(20, 0))).toBe(23 * 60 * 60 * 1000);
+  });
+
+  it('has a line in every language', () => {
+    for (const l of ['hi', 'mr', 'en'] as const) expect(REMIND_TEXT[l].body.length).toBeGreaterThan(10);
   });
 });
