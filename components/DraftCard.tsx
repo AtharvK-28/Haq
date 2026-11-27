@@ -40,6 +40,7 @@ const KIND_NAME: Record<DraftKind, [string, string]> = {
   promise: ['पैसे देने का वादा', 'Promise to pay'],
   deduction: ['कटौती', 'Cut (disputed)'],
   incident: ['काम पर चोट', 'Injury at work'],
+  agreement: ['पक्की बात', 'Agreement at hiring'],
 };
 
 function shortDate(iso: string, today: string): string {
@@ -172,6 +173,12 @@ export function DraftCard({ dialog, savedFlash, onAnswer }: { dialog: DialogStat
         <>
           <Row deva="कब तक" roman="By" value={d.dueDate ? shortDate(d.dueDate, dialog.today) : <span className="text-muted">—</span>} />
           <Row deva="रकम" roman="Amount" value={pending(d.amount)} strong />
+        </>
+      )}
+      {d.kind === 'agreement' && (
+        <>
+          <Row deva="रोज़" roman="Per day" value={pending(d.agreed)} strong />
+          {d.days ? <Row deva="कितने दिन" roman="Days" value={String(d.days)} /> : null}
         </>
       )}
       {d.kind === 'deduction' && <Row deva="काटे" roman="Cut (not taken off what you're owed)" value={pending(d.amount)} strong tone="owed" />}

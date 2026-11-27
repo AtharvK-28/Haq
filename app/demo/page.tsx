@@ -85,9 +85,10 @@ const SCENES: Scene[] = [
     actions: [{ kind: 'sms', as: 'raju', label: 'Add a sample bank SMS (Demo Bank)' }],
   },
   {
-    n: 11, hi: 'वादे, कटौती, चोट', en: 'Promises, cuts, injuries, fixes',
-    what: 'Everything a day can bring, sealed like the rest. A promise is asked about on its due day.',
+    n: 11, hi: 'पक्की बात, वादे, कटौती', en: 'Agreements, promises, cuts, injuries, fixes',
+    what: 'The wage agreed at hiring is sealed, and every later day is checked against it. A promise is asked about on its due day.',
     actions: [
+      { kind: 'say', as: 'raju', text: 'Ramesh ke saath 700 roz pe baat pakki hui, das din ka kaam' },
       { kind: 'say', as: 'raju', text: 'Ramesh ne bola shanivar ko 2000 dega' },
       { kind: 'say', as: 'raju', text: 'Suresh ne 100 kaat liye' },
       { kind: 'say', as: 'raju', text: 'Ramesh ki site pe chot lagi' },

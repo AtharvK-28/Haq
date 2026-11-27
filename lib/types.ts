@@ -101,10 +101,11 @@ export interface Contractor {
  * - incident: "site pe chot lagi"
  * - broken: a promise that was not kept (`promiseId`), said "nahi" when asked on the due day
  * - nowork: "aaj kaam nahi mila" (no contractor)
+ * - agreement: "pakki baat" at hiring: the day rate (`rate`) and planned days (`plannedDays`)
  * - photo: a picture of the site or register for the entry named in `ref` (its SHA-256 is sealed)
  * - void: append-only undo of the entry named in `voids`
  */
-export type EntryKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'broken' | 'nowork' | 'photo' | 'void';
+export type EntryKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'broken' | 'nowork' | 'photo' | 'agreement' | 'void';
 export const MONEY_KINDS: EntryKind[] = ['work', 'payment'];
 
 export interface Entry {
@@ -142,6 +143,9 @@ export interface Entry {
   dueDate?: string;
   /** broken: the promise that was not kept. */
   promiseId?: string;
+  /** agreement: the day rate agreed at hiring, and for how many days. */
+  rate?: number;
+  plannedDays?: number;
   /** payment: read from a bank/UPI credit SMS the worker shared (and its reference number). */
   bank?: boolean;
   bankRef?: string;
@@ -199,6 +203,7 @@ export type Intent =
   | 'HOW_TO_ASK'
   | 'CHAI_BREAK'
   | 'SMS_HELP'
+  | 'AGREEMENT'
   | 'ASK_PAYDAY'
   | 'UNKNOWN';
 

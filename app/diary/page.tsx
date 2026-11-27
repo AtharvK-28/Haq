@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { AlertTriangle, BadgeCheck, Ban, Bandage, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { pageContext, t3 } from '@/lib/store/page';
 import { activeEntries, daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
@@ -44,6 +44,7 @@ const KIND_LOOK: Partial<Record<Entry['kind'], Look>> = {
   deduction: { icon: Scissors, tone: 'bg-warning-soft text-warning' },
   incident: { icon: Bandage, tone: 'bg-danger-soft text-danger' },
   nowork: { icon: Ban, tone: 'bg-surface-2 text-muted' },
+  agreement: { icon: Handshake, tone: 'bg-info-soft text-info' },
 };
 
 export default async function DiaryPage({ searchParams }: { searchParams: { phone?: string; lang?: string; all?: string } }) {

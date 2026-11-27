@@ -109,6 +109,19 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     const amount = firstNumber();
     if (amount !== undefined) fields.amount = amount;
   }
+  if (intent === 'AGREEMENT') {
+    const site = extractPlace(tokens, ctx.contractors);
+    if (site) {
+      fields.site = site.display;
+      if (site.deva) deva.site = site.deva;
+    }
+    resolveContractor(false, site?.index);
+    const span = extractDays(tokens);
+    if (span.days) fields.days = span.days;
+    const rate = firstNumber(span.used);
+    if (rate !== undefined) fields.agreed = rate;
+    fields.date = extractDate(tokens, ctx.today);
+  }
   if (intent === 'DEDUCTION') {
     resolveContractor(false);
     const amount = firstNumber();

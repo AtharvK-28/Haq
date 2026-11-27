@@ -46,12 +46,25 @@ function dates(list: Entry[], lang: Lang, pick: (e: Entry) => string = (e) => e.
 
 /** "He promised to pay on 26 November and did not." and the like, in the letter's language. */
 function noteSentences(mine: Entry[], lang: Lang): string[] {
+  const pacts = mine.filter((e) => e.kind === 'agreement' && e.rate);
+  const pact = pacts.at(-1);
+  // Full days paid at less than the agreed rate, after the agreement.
+  const under = pact?.rate
+    ? mine.filter((e) => e.kind === 'work' && !e.half && e.date >= pact.date && e.agreed - (e.overtime ?? 0) > 0 && e.agreed - (e.overtime ?? 0) < (pact.rate ?? 0)).length
+    : 0;
   const broken = mine.filter((e) => e.kind === 'broken');
   const cuts = mine.filter((e) => e.kind === 'deduction');
   const hurt = mine.filter((e) => e.kind === 'incident');
   const cut = formatINR(cuts.reduce((s, e) => s + (e.amount ?? 0), 0));
   const due = (e: Entry) => e.dueDate ?? e.date;
   const out: string[] = [];
+  if (pact?.rate) {
+    const rate = formatINR(pact.rate);
+    const n = pact.plannedDays;
+    if (lang === 'en') out.push(`On ${fmtDate(pact.date, lang)} the contractor and I agreed on ${rate} a day${n ? ` for ${n} days of work` : ''}.${under ? ` On ${under} days I was paid less than this agreed rate.` : ''}`);
+    else if (lang === 'mr') out.push(`${fmtDate(pact.date, lang)} रोजी ठेकेदारासोबत रोज ${rate} मजुरी ठरली होती${n ? `, ${n} दिवसांच्या कामासाठी` : ''}.${under ? ` ${under} दिवस मला या ठरलेल्या दरापेक्षा कमी दिले.` : ''}`);
+    else out.push(`${fmtDate(pact.date, lang)} को ठेकेदार के साथ रोज़ ${rate} की मज़दूरी तय हुई थी${n ? `, ${n} दिन के काम के लिए` : ''}।${under ? ` ${under} दिन मुझे इस तय दर से कम दिया गया।` : ''}`);
+  }
   if (lang === 'en') {
     if (broken.length) out.push(`The contractor promised to pay on ${dates(broken, lang, due)} and did not keep ${broken.length === 1 ? 'that promise' : 'those promises'}.`);
     if (cuts.length) out.push(`The contractor also cut ${cut} from my wages without my agreement (${dates(cuts, lang)}). I dispute these cuts.`);

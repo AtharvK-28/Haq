@@ -43,10 +43,10 @@ export type Mode =
   | 'ENDED';
 
 /** What a spoken entry can become. no-work days and broken promises are saved without a draft. */
-export type DraftKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident';
-const DRAFT_KINDS: DraftKind[] = ['work', 'payment', 'promise', 'deduction', 'incident'];
+export type DraftKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'agreement';
+const DRAFT_KINDS: DraftKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'agreement'];
 const KIND_OF: Partial<Record<Intent, DraftKind>> = {
-  LOG_WORK: 'work', LOG_PAYMENT: 'payment', PROMISE: 'promise', DEDUCTION: 'deduction', INCIDENT: 'incident',
+  LOG_WORK: 'work', LOG_PAYMENT: 'payment', PROMISE: 'promise', DEDUCTION: 'deduction', INCIDENT: 'incident', AGREEMENT: 'agreement',
 };
 
 export interface Draft {
@@ -355,6 +355,11 @@ function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
     if (f.hours !== undefined) next.hours = f.hours;
     if (f.crew?.length) next.crew = f.crew;
   }
+  if (next.kind === 'agreement') {
+    // Pakki baat: `agreed` holds the day rate, `days` the planned days.
+    if (f.agreed !== undefined) next.agreed = f.agreed;
+    if (f.days) next.days = f.days;
+  }
   if (f.paid !== undefined && (next.kind === 'work' || next.kind === 'payment')) next.paid = f.paidPerDay ? f.paid * daysOf(next) : f.paid;
   if (f.advance && next.kind === 'payment') next.advance = true;
   if (f.amount !== undefined && (next.kind === 'promise' || next.kind === 'deduction')) next.amount = f.amount;
@@ -393,6 +398,14 @@ function usualWage(state: DialogState, contractorId: string | undefined): number
   return median((mine.length ? mine : full).map((e) => e.agreed));
 }
 
+/** The pakki baat in force for a contractor on a day: the latest agreement made on or before it. */
+export function agreementFor(entries: Entry[], contractorId: string | undefined, date: string): Entry | undefined {
+  if (!contractorId) return undefined;
+  return activeEntries(entries)
+    .filter((e) => e.kind === 'agreement' && e.contractorId === contractorId && e.date <= date && e.rate)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
+}
+
 export function sanityIssue(state: DialogState, d: Draft): Effect | null {
   if (d.kind !== 'work' || d.agreed === undefined || d.paid === undefined) return null;
   const n = daysOf(d);
@@ -400,6 +413,11 @@ export function sanityIssue(state: DialogState, d: Draft): Effect | null {
   const total = d.agreed * n + ot;
   const agreed = formatNum(d.agreed);
   if (d.paid > total) return say(state, 'suspiciousPaid', { agreed: formatNum(total), paid: formatNum(d.paid) });
+  // "Tay 650 tha, aaj 600 kyun?": a full day at a different wage from the pakki baat.
+  const pact = agreementFor(state.entries, d.contractorId, d.date);
+  if (pact?.rate && !d.half && d.agreed > 0 && d.agreed !== pact.rate) {
+    return say(state, 'agreementMismatch', { date: dateVar(state, pact.date), rate: formatNum(pact.rate), agreed });
+  }
   const past = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0).map((e) => e.agreed);
   const med = median(past);
   if (d.agreed > 5000 || (med !== undefined && d.agreed > 3 * med)) return say(state, 'suspiciousHigh', { agreed });
@@ -444,6 +462,18 @@ function readBack(state: DialogState, d: Draft): Effect {
     case 'incident':
       if (!d.site) return say(state, 'confirmIncidentNoSite', { date, contractor });
       return say(state, 'confirmIncident', { date, contractor, site: placeVar(d.site, d.siteDeva) });
+    case 'agreement': {
+      const n = d.days;
+      const days: Bilingual = !n
+        ? { deva: '', roman: '' }
+        : lang === 'mr'
+          ? { deva: `, ${n} दिवसांचं काम`, roman: `, ${n} divasancha kaam` }
+          : lang === 'en'
+            ? { deva: `, ${n} दिन का काम`, roman: ` for ${n} days` }
+            : { deva: `, ${n} दिन का काम`, roman: `, ${n} din ka kaam` };
+      const vars: ReplyVars = { contractor, rate: formatINR(d.agreed ?? 0), days, date: lower(date) };
+      return d.site ? say(state, 'confirmAgreement', { ...vars, site: placeVar(d.site, d.siteDeva) }) : say(state, 'confirmAgreementNoSite', vars);
+    }
     case 'work':
       break;
   }
@@ -477,6 +507,7 @@ const CONTRACTOR_QUESTION: Record<DraftKind, ReplyKey> = {
   promise: 'askContractorPromise',
   deduction: 'askContractorDeduction',
   incident: 'askContractorIncident',
+  agreement: 'askContractorAgreement',
 };
 
 function fieldQuestion(s: DialogState, d: Draft, f: Slot): Effect {
@@ -520,12 +551,16 @@ function advance(state: DialogState, pre: Effect[] = []): Step {
   }
   if (d.kind === 'promise' && !d.dueDate) return ask('due');
   if (d.kind === 'deduction' && d.amount === undefined) return ask('amount');
+  if (d.kind === 'agreement' && d.agreed === undefined) return ask('agreed');
   if (d.kind === 'work') {
-    // "Aadha din": half the usual wage, read back so the worker can correct it.
+    // With a pakki baat, its rate is the day's wage unless said otherwise (read back to confirm).
+    const pact = agreementFor(s0.entries, d.contractorId, d.date);
+    // "Aadha din": half the agreed or usual wage, read back so the worker can correct it.
     if (d.half && d.agreed === undefined) {
-      const usual = usualWage(s0, d.contractorId);
+      const usual = pact?.rate ?? usualWage(s0, d.contractorId);
       if (usual) d = { ...d, agreed: Math.round(usual / 2) };
     }
+    if (d.agreed === undefined && pact?.rate) d = { ...d, agreed: pact.rate };
     if (d.agreed === undefined) return ask('agreed');
   }
   if ((d.kind === 'work' || d.kind === 'payment') && d.paid === undefined) return ask('paid');
@@ -541,6 +576,10 @@ function advance(state: DialogState, pre: Effect[] = []): Step {
 function extras(d: Draft): Partial<Entry> {
   const out: Partial<Entry> = {};
   if (d.kind === 'payment' && d.advance) out.advance = true;
+  if (d.kind === 'agreement') {
+    if (d.agreed !== undefined) out.rate = d.agreed;
+    if (d.days) out.plannedDays = d.days;
+  }
   if (d.kind === 'payment' && d.bank) {
     out.bank = true;
     if (d.bankRef) out.bankRef = d.bankRef;
@@ -559,7 +598,7 @@ function draftToEntry(state: DialogState, d: Draft, now: string): Entry {
   const missing: Slot[] = [];
   const money = d.kind === 'work' || d.kind === 'payment';
   if (!d.contractor) missing.push('contractor');
-  if (d.kind === 'work' && d.agreed === undefined) missing.push('agreed');
+  if ((d.kind === 'work' || d.kind === 'agreement') && d.agreed === undefined) missing.push('agreed');
   if (money && d.paid === undefined) missing.push('paid');
   if (d.kind === 'promise' && !d.dueDate) missing.push('due');
   if (d.kind === 'deduction' && d.amount === undefined) missing.push('amount');
@@ -604,6 +643,10 @@ export function entryToDraft(state: DialogState, e: Entry): Draft {
   if (e.hours !== undefined) d.hours = e.hours;
   if (e.amount !== undefined) d.amount = e.amount;
   if (e.dueDate) d.dueDate = e.dueDate;
+  if (kind === 'agreement') {
+    if (e.rate !== undefined && !missing.includes('agreed')) d.agreed = e.rate;
+    if (e.plannedDays) d.days = e.plannedDays;
+  }
   if (saved) {
     d.contractor = saved.name;
     d.contractorId = saved.id;
@@ -633,6 +676,7 @@ function entryLine(state: DialogState, group: Entry[]): { key: ReplyKey; vars: R
     case 'incident': return { key: 'lineIncident', vars: { date, contractor } };
     case 'nowork': return { key: 'lineNoWork', vars: { date } };
     case 'photo': return { key: 'linePhoto', vars: { date } };
+    case 'agreement': return { key: 'lineAgreement', vars: { date, contractor, rate: formatNum(first.rate ?? 0) } };
     default: return { key: 'lineWork', vars: { date, contractor, agreed: sum('agreed'), paid: sum('paid') } };
   }
 }
@@ -1015,6 +1059,7 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
     case 'PROMISE':
     case 'DEDUCTION':
     case 'INCIDENT':
+    case 'AGREEMENT':
       return advance({ ...s, draft: draftFromParse(s, p, text) });
     case 'NO_WORK':
       return noWork(s, p, text, now);
@@ -1669,7 +1714,8 @@ function dayEntries(d: Draft): Array<{ date: string; agreed: number; paid: numbe
   });
 }
 
-const NOTE_SAVED: Record<'promise' | 'deduction' | 'incident', ReplyKey> = {
+const NOTE_SAVED: Record<'promise' | 'deduction' | 'incident' | 'agreement', ReplyKey> = {
+  agreement: 'agreementSaved',
   promise: 'promiseSaved',
   deduction: 'deductionSaved',
   incident: 'incidentSaved',
@@ -1688,7 +1734,7 @@ function save(state: DialogState, d: Draft, now: string): Step {
       workerId: state.worker?.id ?? '',
       name,
       aliases: deva ? [deva] : [],
-      defaultSite: d.kind === 'work' ? d.site : undefined,
+      defaultSite: d.kind === 'work' || d.kind === 'agreement' ? d.site : undefined,
     };
     contractorId = created.id;
     contractors = [...contractors, created];

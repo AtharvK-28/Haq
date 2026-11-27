@@ -74,6 +74,9 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "kaun si yojana milegi?" / "welfare board ki yojana"
   if (has('YOJANA') && nums === 0) return 'SCHEMES';
 
+  // "Ramesh ke saath 650 roz pe baat pakki hui, das din ka kaam": an agreement, not a day of work
+  if (has('PAKKI') && nums > 0 && !has('MILE') && !has('DIYE')) return 'AGREEMENT';
+
   // "site pe chot lagi": before work, since it often mentions the site
   if (has('INJURY')) return 'INCIDENT';
 

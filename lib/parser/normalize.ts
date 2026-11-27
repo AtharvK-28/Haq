@@ -15,7 +15,7 @@ export type Keyword =
   | 'PROMISE' | 'WEEKDAY' | 'TOMORROW' | 'NEXT' | 'TAREEKH' | 'ADVANCE' | 'DEDUCT' | 'INJURY'
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
-  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS';
+  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -74,12 +74,12 @@ kw('THEKEDAAR', 'ठेकेदारा thekedara');
 kw('BANAO', 'बनवा banva तयार tayar');
 kw('YES', 'होय hoy बरोबर barobar');
 kw('NO', 'नाही चूक chuk चुकीचं चुकीचे chukicha');
-kw('OF', 'कडे kade चा ची चे');
+kw('OF', 'कडे kade चा ची चे सोबत sobat');
 kw('SE', 'कडून kadun');
 kw('NAAM', 'नाव naav nav');
 kw('KUL', 'एकूण ekun सगळं sagla');
 kw('KUCH', 'काही kahi');
-kw('DIN', 'दिवस divas दिवसांचे');
+kw('DIN', 'दिवस divas दिवसांचे दिवसांचं दिवसांचा दिवसांची divasanche divasancha');
 kw('ROZ', 'दररोज darroj');
 kw('PEHLE', 'आधी aadhi adhi');
 kw('HAFTA', 'आठवडा आठवड्याचा आठवड्यात aathavda athavda');
@@ -178,6 +178,8 @@ kw('KISDIN', 'kisdin');
 kw('CHAI', 'चाय chai chaay चहा chaha tea haqkibaat');
 // "Bank ka SMS aaya": paste or share the credit SMS
 kw('SMS', 'sms एसएमएस मैसेज मेसेज message msg संदेश');
+// "Pakki baat": the wage agreed at hiring
+kw('PAKKI', 'पक्की पक्का पक्कं pakki pakka pakkam deal agreement करार karar');
 // A head count: "paanch log", "पाच जण", "five people"
 kw('LOG', 'लोग log जण jan जणं people log men');
 // "Ramesh se kaise baat karun?", "paise kaise maangun?"
@@ -234,11 +236,17 @@ export function isStopWord(w: string): boolean {
 
 /** Marathi fuses case markers onto names: रमेशकडे, रमेशकडून, रमेशने, रमेशचा. */
 const SUFFIXES: Array<[string, number]> = [
-  ['कडून', 3], ['कडे', 3], ['ने', 3], ['चा', 3], ['ची', 3], ['चे', 3], ['kadun', 3], ['kade', 3],
+  ['कडून', 3], ['कडे', 3], ['सोबत', 3], ['ने', 3], ['चा', 3], ['ची', 3], ['चे', 3], ['kadun', 3], ['kade', 3], ['sobat', 3],
 ];
+
+/** "साडेसहाशे" = साडे + सहाशे (650), written as one word. */
+const FUSED_PREFIX = ['साडे', 'साढ़े', 'साढे', 'sade', 'saade', 'sadhe'];
 
 function splitSuffix(w: string): string[] {
   if (LEXICON.has(w) || isNumberWord(w) || STOP.has(w)) return [w];
+  for (const pre of FUSED_PREFIX) {
+    if (w.startsWith(pre) && w.length > pre.length && isNumberWord(w.slice(pre.length))) return [pre, w.slice(pre.length)];
+  }
   for (const [suf, minStem] of SUFFIXES) {
     if (!w.endsWith(suf)) continue;
     const stem = w.slice(0, -suf.length);

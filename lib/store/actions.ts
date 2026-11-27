@@ -9,7 +9,7 @@ import { corroborationFor } from '../corroborate';
 import { findCoworker } from '../witness';
 
 // 'photo' entries are only made by /api/photo, which hashes the picture itself.
-const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'void'];
+const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'agreement', 'void'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function validAmount(n: unknown): n is number {
@@ -22,7 +22,7 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
   if (entry.confirmed !== true) return 'only voice-confirmed entries can be saved';
   if (!KINDS.includes(entry.kind)) return 'unknown entry kind';
   if (!validAmount(entry.agreed) || !validAmount(entry.paid)) return 'amounts must be whole rupees';
-  for (const k of ['amount', 'overtime', 'hours'] as const) {
+  for (const k of ['amount', 'overtime', 'hours', 'rate', 'plannedDays'] as const) {
     if (entry[k] !== undefined && !validAmount(entry[k])) return `${k} must be a whole number`;
   }
   if (!DATE.test(entry.date) || (entry.dueDate !== undefined && !DATE.test(entry.dueDate))) return 'dates must be YYYY-MM-DD';

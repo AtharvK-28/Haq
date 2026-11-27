@@ -290,6 +290,21 @@ const HI = {
     deva: 'बैंक SMS से: {date}, {contractor} ठेकेदार से {paid} मिले। अब {contractor} का बाकी {balance}। सही है?',
     roman: 'Bank SMS se: {date}, {contractor} thekedaar se {paid} mile. Ab {contractor} ka baaki {balance}. Sahi hai?',
   },
+  confirmAgreement: {
+    deva: 'पक्की बात: {contractor} ठेकेदार, {site} साइट, रोज़ {rate}{days}, {date} से। सही है?',
+    roman: 'Pakki baat: {contractor} thekedaar, {site} site, roz {rate}{days}, {date} se. Sahi hai?',
+  },
+  confirmAgreementNoSite: {
+    deva: 'पक्की बात: {contractor} ठेकेदार, रोज़ {rate}{days}, {date} से। सही है?',
+    roman: 'Pakki baat: {contractor} thekedaar, roz {rate}{days}, {date} se. Sahi hai?',
+  },
+  agreementSaved: { deva: 'लिख लिया। अब हर दिन का हिसाब इस बात से मिलाऊँगी।', roman: 'Likh liya. Ab har din ka hisaab is baat se milaungi.' },
+  agreementMismatch: {
+    deva: '{date} रोज़ {rate} की पक्की बात हुई थी, अभी {agreed} बोल रहे हैं। {agreed} ही लिखूँ?',
+    roman: '{date} roz {rate} ki pakki baat hui thi, abhi {agreed} bol rahe hain. {agreed} hi likhun?',
+  },
+  askContractorAgreement: { deva: 'किस ठेकेदार के साथ बात पक्की हुई?', roman: 'Kis thekedaar ke saath baat pakki hui?' },
+  lineAgreement: { deva: '{date}, {contractor} के साथ रोज़ {rate} की पक्की बात', roman: '{date}, {contractor} ke saath roz {rate} ki pakki baat' },
   confirmPaymentExtra: {
     deva: '{prefix}{date}, {contractor} ठेकेदार से {paid} मिले। यह बाकी से {extra} ज़्यादा है, आगे के काम में जुड़ जाएगा। सही है?',
     roman: '{prefix}{date}, {contractor} thekedaar se {paid} mile. Yeh baaki se {extra} zyada hai, aage ke kaam mein jud jayega. Sahi hai?',
@@ -591,6 +606,21 @@ const MR: Record<ReplyKey, Bilingual> = {
     deva: 'बँक SMS नुसार: {date}, {contractor} ठेकेदाराकडून {paid} मिळाले। आता {contractor} कडे {balance} बाकी। बरोबर आहे?',
     roman: 'Bank SMS nusar: {date}, {contractor} thekedarakadun {paid} milale. Aata {contractor} kade {balance} baaki. Barobar aahe?',
   },
+  confirmAgreement: {
+    deva: 'पक्की बोलणी: {contractor} ठेकेदार, {site} साइट, रोज {rate}{days}, {date} पासून। बरोबर आहे?',
+    roman: 'Pakki bolni: {contractor} thekedar, {site} site, roj {rate}{days}, {date} pasun. Barobar aahe?',
+  },
+  confirmAgreementNoSite: {
+    deva: 'पक्की बोलणी: {contractor} ठेकेदार, रोज {rate}{days}, {date} पासून। बरोबर आहे?',
+    roman: 'Pakki bolni: {contractor} thekedar, roj {rate}{days}, {date} pasun. Barobar aahe?',
+  },
+  agreementSaved: { deva: 'लिहून घेतलं। आता रोजचा हिशोब या बोलणीशी जुळवून पाहीन।', roman: 'Lihun ghetla. Aata rojcha hishob ya bolnishi julvun pahin.' },
+  agreementMismatch: {
+    deva: '{date} रोज {rate} ची पक्की बोलणी झाली होती, आता {agreed} सांगताय। {agreed} च लिहू का?',
+    roman: '{date} roj {rate} chi pakki bolni jhali hoti, aata {agreed} sangtay. {agreed} ch lihu ka?',
+  },
+  askContractorAgreement: { deva: 'कोणत्या ठेकेदारासोबत बोलणी पक्की झाली?', roman: 'Konatya thekedarasobat bolni pakki jhali?' },
+  lineAgreement: { deva: '{date}, {contractor} सोबत रोज {rate} ची पक्की बोलणी', roman: '{date}, {contractor} sobat roj {rate} chi pakki bolni' },
   confirmPaymentExtra: {
     deva: '{prefix}{date}, {contractor} ठेकेदाराकडून {paid} मिळाले। हे बाकीपेक्षा {extra} जास्त आहे, पुढच्या कामात धरले जातील। बरोबर आहे?',
     roman: '{prefix}{date}, {contractor} thekedarakadun {paid} milale. He baakipeksha {extra} jaast aahe, pudhchya kamat dharle jatil. Barobar aahe?',
@@ -764,6 +794,12 @@ const EN_TEXT: Record<ReplyKey, string> = {
   linePhoto: '{date}, photo proof',
   chaiLine: 'A word on your rights, with your tea: {line}',
   confirmPaymentBank: 'From the bank SMS: {date}, {paid} received from {contractor}. {contractor} now owes {balance}. Is that right?',
+  confirmAgreement: 'Agreed with contractor {contractor} at {site} site: {rate} a day{days}, from {date}. Is that right?',
+  confirmAgreementNoSite: 'Agreed with contractor {contractor}: {rate} a day{days}, from {date}. Is that right?',
+  agreementSaved: 'Saved. I’ll check every day’s account against this agreement.',
+  agreementMismatch: '{date} you agreed {rate} a day; now you say {agreed}. Shall I write {agreed}?',
+  askContractorAgreement: 'Which contractor did you agree with?',
+  lineAgreement: '{date}, agreed {rate} a day with {contractor}',
   confirmPaymentExtra: '{prefix}{date}, {paid} received from {contractor}. That is {extra} more than owed; it will count toward later work. Is that right?',
   smsFrom: 'Bank SMS: {amount}, {date}, sent by {payer}.',
   smsFromNoName: 'Bank SMS: {amount}, {date}.',

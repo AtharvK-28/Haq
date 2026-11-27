@@ -110,6 +110,7 @@ Everything below works in Hindi, Marathi and English. Each one is sealed into th
 
 | Say | What happens |
 |---|---|
+| "Ramesh ke saath 650 roz pe baat pakki hui, das din ka kaam" / "रमेशसोबत रोज साडेसहाशे पक्की बोलणी झाली" | **Pakki baat: the agreement at hiring.** Sealed before work starts (rate, days, site). Every later day is checked against it: "Aaj roz 700 ki pakki baat hui thi, abhi 650 bol rahe hain. 650 hi likhun?"; a day said without a wage takes the agreed rate. It opens the complaint letter and claim file ("On 22 Nov we agreed ₹700 a day… on 2 days I was paid less"). |
 | "Ramesh ne bola shanivar ko 2000 dega" / "सुरेश म्हणाला सोमवारी तीनशे देणार" / "Ramesh promised to pay 2000 on Saturday" | Records a **promise to pay** with its due day ("kal tak", "agle somvar", "5 tareekh"). If no day is said: "Kab dene ko bola?" When the day comes, the next call asks: "Ramesh thekedaar ne kal tak ₹2,000 dene ka vaada kiya tha. Paise mile?" Saying "haan" (or "haan, 1500 mile") turns it into a payment to confirm. Saying "nahi" records a **broken promise**, which goes into the complaint letter. |
 | "Ramesh se 1000 advance liya" / "रमेशकडून हजार रुपये उचल घेतली" | An **advance**. If it is more than what's owed: "Ramesh ka ₹100 advance aap par baaki hai, aage ki mazdoori mein katega." |
 | "Suresh ne 100 kaat liye" | A **disputed cut**. It is recorded but not taken off what is owed, and it appears in the complaint letter and the union console. |
