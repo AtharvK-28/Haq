@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PaperChooser } from '@/components/PaperChooser';
 import { WhoBadge } from '@/components/WhoBadge';
+import { HelplineCard } from '@/components/HelplineCard';
 import { whoName } from '@/lib/who';
 import type { Metadata } from 'next';
 import { ArrowRight, BadgeCheck, FileSignature, FileText, FolderOpen, HeartHandshake, Landmark, ShieldCheck, Megaphone } from 'lucide-react';
@@ -111,6 +112,8 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
               <ArrowRight size={20} className="text-muted" aria-hidden />
             </Link>
           </div>
+
+          {s.balances.total > 0 && <HelplineCard lang={lang} className="rise rise-2" />}
 
           <section className="grid gap-4 md:grid-cols-2">
             {s.balances.byContractor.map((b, i) => {

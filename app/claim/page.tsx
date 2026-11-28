@@ -17,6 +17,7 @@ import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
+import { HelplineCard } from '@/components/HelplineCard';
 import type { Lang } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -222,6 +223,8 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
           )}
         </p>
       </article>
+
+      <HelplineCard lang={lang} className="mx-auto mt-6 w-full max-w-[880px]" />
     </PageBody>
   );
 }

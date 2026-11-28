@@ -4,7 +4,7 @@
 // Any failure on the server path falls back to the device voice for that line.
 
 import type { Bilingual } from '../dialog/replies';
-import { voiceSpelling } from './ttsText';
+import { spellPhoneNumbers, voiceSpelling } from './ttsText';
 import type { Lang } from '../types';
 
 export function ttsSupported(): boolean {
@@ -171,7 +171,7 @@ export class Speaker {
     const synth = window.speechSynthesis;
     const devaVoice = lang === 'en' ? null : (lang === 'mr' ? this.marathi : null) ?? this.hindi;
     const voice = devaVoice ?? (lang === 'en' ? this.english : null) ?? this.fallback;
-    const u = new SpeechSynthesisUtterance(devaVoice ? voiceSpelling(text.deva) : text.roman);
+    const u = new SpeechSynthesisUtterance(devaVoice ? voiceSpelling(text.deva, lang) : spellPhoneNumbers(text.roman, 'en'));
     if (voice) u.voice = voice;
     u.lang = voice?.lang ?? (lang === 'en' ? 'en-IN' : 'hi-IN');
     u.rate = 0.95;

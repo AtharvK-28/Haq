@@ -245,8 +245,8 @@ const HI = {
   },
   escalateLater: { deva: 'ठीक है। जब चाहें बोलिए: शिकायत बनाओ।', roman: 'Theek hai. Jab chahein boliye: shikayat banao.' },
   claimMade: {
-    deva: 'लेबर ऑफ़िस के लिए पूरी फ़ाइल तैयार है: हर दिन का हिसाब, टूटे वादे, कटौती, साथियों की गवाही और सरकारी रेट से फ़र्क। यूनियन के साथ ले जाइए।',
-    roman: 'Labour office ke liye poori file taiyaar hai: har din ka hisaab, toote vaade, katauti, saathiyon ki gawaahi aur sarkari rate se fark. Union ke saath le jaiye.',
+    deva: 'लेबर ऑफ़िस के लिए पूरी फ़ाइल तैयार है: हर दिन का हिसाब, टूटे वादे, कटौती, साथियों की गवाही और सरकारी रेट से फ़र्क। यूनियन के साथ ले जाइए। पैसा वापस दिलाने में इंडिया लेबरलाइन मदद करती है, कॉल मुफ़्त है: 1800 833 9020।',
+    roman: 'Labour office ke liye poori file taiyaar hai: har din ka hisaab, toote vaade, katauti, saathiyon ki gawaahi aur sarkari rate se fark. Union ke saath le jaiye. Paisa wapas dilane mein India Labourline madad karti hai, call muft hai: 1800 833 9020.',
   },
   collectiveQ: {
     deva: '{contractor} पर आप जैसे {count} साथियों का पैसा रुका है। सब मिलकर यूनियन से एक साथ शिकायत करें? जब {needed} साथी हाँ कहेंगे, तभी शिकायत जाएगी।',
@@ -667,8 +667,8 @@ const MR: Record<ReplyKey, Bilingual> = {
   },
   escalateLater: { deva: 'ठीक आहे। हवं तेव्हा सांगा: तक्रार बनवा।', roman: 'Theek aahe. Hava tevha sanga: takrar banva.' },
   claimMade: {
-    deva: 'कामगार कार्यालयासाठी पूर्ण फाइल तयार आहे: रोजचा हिशोब, मोडलेली वचनं, कपात, सहकाऱ्यांची साक्ष आणि सरकारी दराशी फरक। युनियनसोबत घेऊन जा।',
-    roman: 'Kamgar karyalayasathi purna file tayar aahe: rojcha hishob, modleli vachana, kapat, sahakaryanchi saksha ani sarkari darashi pharak. Unionsobat gheun ja.',
+    deva: 'कामगार कार्यालयासाठी पूर्ण फाइल तयार आहे: रोजचा हिशोब, मोडलेली वचनं, कपात, सहकाऱ्यांची साक्ष आणि सरकारी दराशी फरक। युनियनसोबत घेऊन जा। थकीत मजुरी परत मिळवायला इंडिया लेबरलाइन मदत करते, फोन मोफत आहे: 1800 833 9020।',
+    roman: 'Kamgar karyalayasathi purna file tayar aahe: rojcha hishob, modleli vachana, kapat, sahakaryanchi saksha ani sarkari darashi pharak. Unionsobat gheun ja. Thakit majuri parat milvayla India Labourline madat karte, phone mofat aahe: 1800 833 9020.',
   },
   collectiveQ: {
     deva: '{contractor} कडे तुमच्यासारख्या {count} सहकाऱ्यांचे पैसे अडकले आहेत। सगळे मिळून युनियनकडून एकत्र तक्रार करू या का? जेव्हा {needed} जण हो म्हणतील, तेव्हाच तक्रार जाईल।',
@@ -990,7 +990,7 @@ const EN_TEXT: Record<ReplyKey, string> = {
   escalate15: '{contractor} has owed you {total} for {days} days. Shall I make the complaint letter?',
   escalate30: '{contractor} has owed you {total} for {days} days, more than a month. Shall I make the full file for the labour office?',
   escalateLater: 'Okay. Whenever you want, say: make a complaint.',
-  claimMade: 'The full file for the labour office is ready: every day’s account, broken promises, cuts, co-workers’ word and the gap to the legal minimum. Take it to your union.',
+  claimMade: 'The full file for the labour office is ready: every day’s account, broken promises, cuts, co-workers’ word and the gap to the legal minimum. Take it to your union. India Labourline helps get unpaid wages back; the call is free: 1800 833 9020.',
   collectiveQ: '{count} co-workers like you are owed money by {contractor}. Shall the union complain for all of you together? It goes only when {needed} say yes.',
   collectiveYes: 'Okay. When {needed} co-workers say yes, the union will complain for all of you together. Until then nothing is sent.',
   collectiveNo: 'Okay, your choice.',

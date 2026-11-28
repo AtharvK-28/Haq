@@ -133,7 +133,7 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
     return {
       ...base,
       to: 'To,',
-      recipientHint: 'Union / Labour office / Helpline (write the name and address)',
+      recipientHint: 'Union / Labour office / India Labourline (write the name and address)',
       subject: 'Subject: Complaint about unpaid wages',
       salutation: 'Sir / Madam,',
       paragraphs: [
@@ -156,7 +156,7 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
     return {
       ...base,
       to: 'प्रति,',
-      recipientHint: 'युनियन / कामगार कार्यालय / हेल्पलाइन (नाव आणि पत्ता लिहा)',
+      recipientHint: 'युनियन / कामगार कार्यालय / इंडिया लेबरलाइन (नाव आणि पत्ता लिहा)',
       subject: 'विषय: थकीत मजुरी मिळण्याबाबत तक्रार',
       salutation: 'महोदय / महोदया,',
       paragraphs: [
@@ -178,7 +178,7 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
   return {
     ...base,
     to: 'सेवा में,',
-    recipientHint: 'यूनियन / श्रम कार्यालय / हेल्पलाइन (नाम और पता लिखें)',
+    recipientHint: 'यूनियन / श्रम कार्यालय / इंडिया लेबरलाइन (नाम और पता लिखें)',
     subject: 'विषय: बकाया मज़दूरी के भुगतान के लिए शिकायत',
     salutation: 'महोदय / महोदया,',
     paragraphs: [

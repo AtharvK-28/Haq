@@ -6,6 +6,7 @@ import type { Letter } from './letter';
 import type { Lang } from './types';
 import { formatINR } from './money';
 import { qrPath } from './qr';
+import { HELPLINE, helplineText } from './helpline';
 
 export type PaperKind = 'complaint' | 'claim' | 'record';
 
@@ -47,6 +48,9 @@ export function paperHtml(p: { kind: PaperKind; letter: Letter; phone: string; c
     })
     .join('');
   const qr = p.verifyUrl ? qrPath(p.verifyUrl) : undefined;
+  // For the worker reading it on the phone (not printed): who can help get the money back.
+  const h = helplineText(lang);
+  const help = l.owed > 0 ? `<p class="tip help">${esc(h.title)}: <b>${esc(h.name)}</b> <a href="${HELPLINE.tel}">${esc(HELPLINE.number)}</a> · ${esc(h.hours)}<br>${esc(h.what)}</p>` : '';
   const letterPart =
     p.kind === 'record'
       ? ''
@@ -79,6 +83,8 @@ ${l.paragraphs.map((x) => `<p>${esc(x)}</p>`).join('\n')}`;
   .proof { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 28px; padding-top: 10px; border-top: 1px solid #d9d2c7; font-size: 14px; color: #5e564c; }
   .code { font-family: ui-monospace, monospace; font-weight: 700; color: #1f1b16; }
   .tip { margin-top: 18px; font-size: 13px; color: #5e564c; }
+  .help { font-size: 15px; color: #1f1b16; border: 2px solid rgb(47, 93, 138); border-radius: 8px; padding: 10px 12px; }
+  .help a { color: rgb(47, 93, 138); font-weight: 700; }
   @media print { .tip { display: none; } body { padding: 0; } }
 </style>
 </head>
@@ -102,6 +108,7 @@ ${p.kind === 'record' ? '' : `<p>${esc(l.closing)}</p>`}
   <div>${esc(t.verify)}: <span class="code">${esc(p.code)}</span>${p.verifyUrl ? `<br>${esc(p.verifyUrl)}` : ''}</div>
   ${qr ? `<div style="text-align:center"><svg viewBox="0 0 ${qr.size} ${qr.size}" width="104" height="104" role="img" aria-label="QR" shape-rendering="crispEdges" style="background:#fff"><path d="${qr.d}" fill="#1f1b16"/></svg><br>${esc(t.scan)}</div>` : ''}
 </div>
+${help}
 <p class="tip">${esc(t.print)}</p>
 </main>
 </body>

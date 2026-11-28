@@ -12,6 +12,7 @@ import { formatINR } from '@/lib/money';
 import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
+import { HelplineCard } from '@/components/HelplineCard';
 import type { Lang } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -134,6 +135,8 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
           <QrCode value={verifyUrl} size={88} caption={t3(lang, 'स्कैन करके जाँचें', 'स्कॅन करून तपासा', 'Scan to verify')} />
         </div>
       </article>
+
+      <HelplineCard lang={lang} className="mx-auto mt-6 w-full max-w-[760px]" />
     </PageBody>
   );
 }
