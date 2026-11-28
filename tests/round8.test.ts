@@ -60,7 +60,7 @@ describe('festival wishes', () => {
   });
 
   it('greets right after the namaste, in the worker’s language', () => {
-    expect(said(start('2026-11-08').effects).slice(0, 2)).toEqual(['Namaste Raju ji. Aaj ka hisaab boliye.', 'Diwali ki shubhkaamnayein! Aapke ghar roshni aur khushiyan rahein.']);
+    expect(said(start('2026-11-08').effects).slice(0, 2)).toEqual(['Namaste Raju ji.', 'Diwali ki shubhkaamnayein! Aapke ghar roshni aur khushiyan rahein.']);
     expect(said(start('2026-11-08', 'mr').effects)[1]).toBe('Diwalichya hardik shubhechha! Gharat anand ani prakash nando.');
     expect(said(start('2026-11-08', 'en').effects)[1]).toBe('Happy Diwali! Light and joy to your home.');
     // Gudi Padwa: Marathi for everyone.

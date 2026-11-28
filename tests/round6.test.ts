@@ -115,7 +115,8 @@ describe('a call that starts with questions', () => {
     expect(said(first).at(-1)).toBe('Suresh par aap jaise teen saathiyon ka paisa ruka hai. Sab milkar union se ek saath shikayat karein? Jab teen saathi haan kahenge, tabhi shikayat jayegi.');
     const second = call.run('haan');
     expect(second).toContainEqual({ type: 'pledge', key: 'suresh', yes: true });
-    expect(call.state.mode).toBe('AWAIT_COMMAND');
+    // Questions done: yesterday's day is offered again for today.
+    expect(call.state.mode).toBe('CONFIRM_REPEAT');
   });
 
   it('anything else drops the questions and is handled as usual', () => {

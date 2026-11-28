@@ -14,6 +14,16 @@ function startDemo(drafts = seedDB(TODAY).drafts) {
   });
 }
 
+/** The same demo, with today's day already logged (fully paid): no "same as yesterday?" offer, same balances. */
+function startPlain() {
+  const db = seedDB(TODAY);
+  const today = { ...db.entries.find((e) => e.kind === 'work' && e.contractorId === 'c_ramesh')!, id: 'e_today', date: TODAY, agreed: 650, paid: 650, createdAt: `${TODAY}T08:00:00.000Z` };
+  return reduce(initialState(), {
+    type: 'START', phone: DEMO_PHONE, today: TODAY, worker: db.workers[0],
+    contractors: db.contractors, entries: [...db.entries, today], drafts: db.drafts,
+  });
+}
+
 function said(effects: Effect[]): string[] {
   return effects.flatMap((e) => (e.type === 'speak' ? [e.text.roman] : []));
 }
@@ -40,11 +50,12 @@ describe('dialog machine: PRD §4 demo flow', () => {
   it('runs log → correct → confirm → balance → payment → record', () => {
     const call = new Call();
     expect(said(call.log)).toEqual([
-      'Namaste Raju ji. Aaj ka hisaab boliye.',
+      'Namaste Raju ji.',
       'Yaad dila doon: Suresh ka ₹300 nau din se baaki hai.', // overdue nudge
+      'Aaj bhi Ramesh thekedaar ke yahan kaam kiya, Borivali site, 650 tay?', // yesterday, offered again
     ]);
 
-    // 2. log a day
+    // 2. log a day (a whole sentence works instead of answering the offer)
     expect(call.say('Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile')).toEqual([
       'Aaj, Ramesh thekedaar, Borivali site. 650 tay, 200 mile, 450 baaki. Sahi hai?',
     ]);
@@ -98,14 +109,21 @@ describe('dialog machine: PRD §4 demo flow', () => {
 });
 
 describe('dialog machine: PRD §6 error handling', () => {
-  it('retries once on noise, then switches to slot mode', () => {
-    const call = new Call();
-    expect(call.say('', 0.9)).toEqual(['Awaaz saaf nahi aayi, ek baar phir boliye.']);
-    expect(call.say('kuch bhi', 0.2)).toEqual(['Koi baat nahi, ek-ek karke poochhti hoon.', 'Kis thekedaar ke paas kaam kiya?']);
+  it('noise at the opening goes straight to one question at a time', () => {
+    const call = new Call(startPlain());
+    expect(call.say('', 0.9)).toEqual(['Koi baat nahi, ek-ek karke poochhti hoon.', 'Kis thekedaar ke paas kaam kiya?']);
     expect(call.state.slotMode).toBe(true);
     expect(call.say('Ramesh')).toEqual(['Kitne paise tay hue?']);
     expect(call.say('saat sau')).toEqual(['Kitne paise mile? Kuch nahi mile toh "nahi" boliye.']);
     expect(call.say('teen sau')[0]).toBe('Aaj, Ramesh thekedaar, Borivali site. 700 tay, 300 mile, 400 baaki. Sahi hai?');
+  });
+
+  it('later in a call, retries once on noise, then switches to slot mode', () => {
+    const call = new Call(startPlain());
+    call.say('Ramesh ka kitna baaki hai');
+    expect(call.say('', 0.9)).toEqual(['Awaaz saaf nahi aayi, ek baar phir boliye.']);
+    expect(call.say('kuch bhi', 0.2)).toEqual(['Koi baat nahi, ek-ek karke poochhti hoon.', 'Kis thekedaar ke paas kaam kiya?']);
+    expect(call.state.slotMode).toBe(true);
   });
 
   it('treats confidence 0 as 0.7 (Chrome quirk)', () => {
@@ -147,7 +165,8 @@ describe('dialog machine: PRD §6 error handling', () => {
   it('nudges at 6 s of silence and ends at 15 s, keeping the draft', () => {
     const call = new Call();
     call.say('Ramesh ki site pe kaam kiya 650 tay');
-    expect(said(call.send({ type: 'SILENCE', seconds: 6, now: now() }))).toEqual(['Main sun rahi hoon, boliye.']);
+    // The question waiting is asked again, not just "main sun rahi hoon".
+    expect(said(call.send({ type: 'SILENCE', seconds: 6, now: now() }))).toEqual(['Kitne paise mile? Kuch nahi mile toh "nahi" boliye.']);
     const end = call.send({ type: 'SILENCE', seconds: 15, now: now() });
     expect(said(end)).toEqual(['Phir se call kariye. Namaste.']);
     const draft = end.find((e) => e.type === 'saveDraft');
@@ -169,8 +188,9 @@ describe('dialog machine: PRD §6 error handling', () => {
     expect(call.log).toContainEqual({ type: 'deleteDraft', id: 'd_1' });
   });
 
-  it('answers unknown intent with help', () => {
-    const call = new Call();
+  it('answers unknown intent with help, once the call is under way', () => {
+    const call = new Call(startPlain());
+    call.say('Ramesh ka kitna baaki hai');
     expect(call.say('asdf qwer')).toEqual(['Aap bol sakte hain: aaj ka kaam, kitna baaki, ya record banao. Sab jaanne ke liye boliye: madad.']);
   });
 
@@ -184,6 +204,8 @@ describe('dialog machine: PRD §6 error handling', () => {
     expect(said(call.log)[0]).toContain('Aapka naam kya hai?');
     const effects = call.send({ type: 'UTTERANCE', text: 'Mera naam Sunita hai', confidence: 0.9, now: now() });
     expect(effects[0]).toMatchObject({ type: 'createWorker', worker: { name: 'Sunita', phone: '+919811111111' } });
-    expect(call.state.mode).toBe('AWAIT_COMMAND');
+    // A new worker is guided: one question at a time.
+    expect(said(effects)).toEqual(['Dhanyavaad Sunita ji. Ab aaj ka hisaab ek-ek karke likhte hain.', 'Kis thekedaar ke paas kaam kiya?']);
+    expect(call.state.mode).toBe('ASK_FIELD');
   });
 });

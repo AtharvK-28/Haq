@@ -161,7 +161,11 @@ describe('Marathi', () => {
 
   it('replies in Marathi, and switches language mid-call', () => {
     const call = new Call('mr');
-    expect(said(call.log)).toEqual(['Namaskar Raju ji. Aajcha hishob sanga.', 'Ek aathvan: Suresh kade ₹300 nau divasanpasun baaki aahe.']);
+    expect(said(call.log)).toEqual([
+      'Namaskar Raju ji.',
+      'Ek aathvan: Suresh kade ₹300 nau divasanpasun baaki aahe.',
+      'Aajhi Ramesh thekedarakade kaam kela, Borivali site, 650 tharle?',
+    ]);
     expect(call.say('रमेश ठेकेदाराकडे काम केलं 650 ठरले 200 मिळाले')[0]).toBe(
       'Aaj, Ramesh thekedar, Borivali site. 650 tharle, 200 milale, 450 baaki. Barobar aahe?',
     );

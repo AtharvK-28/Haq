@@ -41,6 +41,8 @@ export type Mode =
   | 'CONFIRM_FIX'
   /** A question asked at the start of a call: witness, escalation, or "sab milke". */
   | 'CONFIRM_ASK'
+  /** "Aaj bhi Ramesh ke yahan kaam kiya, Borivali site, 650 tay?": the last day offered again. */
+  | 'CONFIRM_REPEAT'
   | 'ASK_PIN'
   | 'CHECKING_PIN'
   | 'NEW_PIN'
@@ -94,6 +96,8 @@ export interface Draft {
   crew?: string[];
   transcript: string;
   sanityOk?: boolean;
+  /** Made by the call to guide (or offered from the last day): nothing has been said into it yet. */
+  auto?: boolean;
 }
 
 /** Questions put to the worker at the start of a call, one at a time. */
@@ -145,6 +149,10 @@ export interface DialogState {
   chaiCount?: number;
   /** NEW_PIN_CONFIRM: the first PIN said, waiting to be repeated. Never spoken or shown. */
   pendingPin?: string;
+  /** Something said in this call was understood (until then, trouble means: guide). */
+  understood?: boolean;
+  /** A guided question has already been asked again after a long silence. */
+  silenceRetried?: boolean;
 }
 
 export type DialogEvent =
@@ -320,6 +328,7 @@ export function expectationFor(state: DialogState): Expectation | undefined {
     case 'CONFIRM_PROMISE':
     case 'CONFIRM_FIX':
     case 'CONFIRM_ASK':
+    case 'CONFIRM_REPEAT':
     case 'CONFIRM_HOUSEHOLD': return 'confirm';
     case 'ASK_WHAT_WRONG': return 'correction';
     case 'ASK_PIN':
@@ -787,7 +796,7 @@ function route(state: DialogState, ev: DialogEvent): Step {
       return { state: { ...state, lang: ev.lang }, effects: [] };
     case 'UNLOCKED': {
       if (state.mode !== 'CHECKING_PIN' || !state.worker) return { state, effects: [] };
-      const s: DialogState = { ...state, contractors: ev.contractors, entries: ev.entries, failCount: 0 };
+      const s: DialogState = { ...state, contractors: ev.contractors, entries: ev.entries, failCount: 0, understood: false };
       return welcome(s, ev.drafts, ev.asks);
     }
     case 'CONTRACTOR_REPORT':
@@ -917,7 +926,102 @@ function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[]
     return { state: { ...base, mode: 'CONFIRM_PROMISE', promiseId: promise.id }, effects: [greet, ...wish, ...nudges, q, LISTEN] };
   }
   if (asks.length) return { state: { ...base, mode: 'CONFIRM_ASK', asks }, effects: [greet, ...wish, ...nudges, askEffect(base, asks[0]), LISTEN] };
-  return { state: { ...base, mode: 'AWAIT_COMMAND' }, effects: [greet, ...wish, ...nudges, LISTEN] };
+  // Most days repeat the last one: offer it, so "haan" and the money received are enough.
+  const again = repeatCandidate(base);
+  if (again) {
+    return { state: { ...base, mode: 'CONFIRM_REPEAT', draft: again }, effects: [say(base, 'greetShort', { name }), ...wish, ...nudges, repeatQuestion(base, again), LISTEN] };
+  }
+  // New to the app: one question at a time until a few days are saved.
+  const days = workCount(base);
+  if (days < GUIDED_UNTIL) return guided(base, [say(base, 'greetGuided', { name }), ...wish, ...nudges]);
+  const example = days < EXAMPLE_UNTIL ? exampleGreet(base, name) : undefined;
+  return { state: { ...base, mode: 'AWAIT_COMMAND' }, effects: [example ?? greet, ...wish, ...nudges, LISTEN] };
+}
+
+/** Days of work saved before the call stops guiding by default. */
+export const GUIDED_UNTIL = 3;
+/** Below this many saved days, the opening prompt carries an example in the worker's own words. */
+export const EXAMPLE_UNTIL = 10;
+
+function workCount(s: DialogState): number {
+  return activeEntries(s.entries).filter((e) => e.kind === 'work').length;
+}
+
+function lastWork(s: DialogState): Entry | undefined {
+  return activeEntries(s.entries)
+    .filter((e) => e.kind === 'work')
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+/** A full day's wage from a saved day (not a half day, not piece work), or the pakki baat in force. */
+function dayRateOf(s: DialogState, e: Entry): number | undefined {
+  const pact = agreementFor(s.entries, e.contractorId, s.today);
+  if (pact?.rate) return pact.rate;
+  const rate = !e.half && e.pieceQty === undefined ? e.agreed - (e.overtime ?? 0) : 0;
+  return rate > 0 ? rate : undefined;
+}
+
+/** Guided: an empty day of work, asked one question at a time. Any whole sentence still works. */
+function guided(state: DialogState, pre: Effect[]): Step {
+  const draft: Draft = { kind: 'work', date: state.today, transcript: '', auto: true };
+  return advance({ ...state, failCount: 0, slotMode: true, draft }, pre);
+}
+
+/** The last day of work (in the last 3 days, none yet today), offered again as today's. */
+export function repeatCandidate(s: DialogState): Draft | undefined {
+  const work = activeEntries(s.entries).filter((e) => e.kind === 'work');
+  if (work.some((e) => e.date === s.today)) return undefined;
+  const last = lastWork({ ...s, entries: work.filter((e) => e.date < s.today && e.date >= addDays(s.today, -3)) });
+  const c = last ? byId(s, last.contractorId) : undefined;
+  if (!last || !c) return undefined;
+  const d: Draft = {
+    kind: 'work', date: s.today, transcript: '', auto: true,
+    contractor: c.name, contractorId: c.id, contractorDeva: devaName(c.name, c.aliases), contractorStatus: 'resolved',
+  };
+  if (last.site) d.site = last.site;
+  const rate = dayRateOf(s, last);
+  if (rate !== undefined) d.agreed = rate;
+  return d;
+}
+
+function repeatQuestion(s: DialogState, d: Draft): Effect {
+  const c = byId(s, d.contractorId);
+  const contractor = c ? savedContractorVar(c) : contractorVar(s, d);
+  const place = sitePlace(d.site ? placeVar(d.site, d.siteDeva) : undefined, replyLang(s.lang));
+  return d.agreed !== undefined ? say(s, 'repeatQ', { contractor, place, agreed: formatNum(d.agreed) }) : say(s, 'repeatQNoRate', { contractor, place });
+}
+
+/** "Aaj ka hisaab ek saath boliye, jaise: Ramesh ke yahan kaam kiya, 650 tay, 200 mile." */
+function exampleGreet(s: DialogState, name: Bilingual): Effect | undefined {
+  const last = lastWork(s);
+  const c = last ? byId(s, last.contractorId) : undefined;
+  const rate = last ? dayRateOf(s, last) : undefined;
+  if (!c || rate === undefined) return undefined;
+  return say(s, 'greetExample', { name, contractor: savedContractorVar(c), agreed: formatNum(rate) });
+}
+
+/** The answer to "Aaj bhi Ramesh ke yahan, 650 tay?". */
+function repeatAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const d = state.draft;
+  if (!d) return command({ ...state, mode: 'AWAIT_COMMAND' }, p, text, now);
+  const taken = (extra: Partial<Draft>): Step => {
+    const next: Draft = { ...d, ...extra, transcript: text };
+    delete next.auto;
+    return advance(ok({ ...state, draft: next }));
+  };
+  if (p.intent === 'CONFIRM_YES') return taken({});
+  if (p.intent === 'CONFIRM_NO') return guided(ok({ ...state, draft: null }), [say(state, 'repeatNo')]);
+  // "haan, 200 mile" / "700 tay tha": the same contractor and site, with what was said
+  const sameDay = (p.intent === 'LOG_WORK' || p.intent === 'LOG_PAYMENT') && !p.fields.contractor && !p.fields.dateSaid;
+  if (sameDay && (p.fields.paid !== undefined || p.fields.agreed !== undefined)) {
+    const extra: Partial<Draft> = {};
+    if (p.intent === 'LOG_WORK' && p.fields.agreed !== undefined) extra.agreed = p.fields.agreed;
+    if (p.fields.paid !== undefined) extra.paid = p.fields.paid;
+    return taken(extra);
+  }
+  if (p.intent === 'UNKNOWN') return failure(state, 'unknown');
+  // Anything else is its own sentence: another contractor, "kaam nahi mila", a question.
+  return command({ ...state, mode: 'AWAIT_COMMAND', draft: null }, p, text, now);
 }
 
 function nameVar(roman: string, deva?: string): Bilingual {
@@ -1020,12 +1124,15 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
     }
   }
   if (rest.length) return { state: { ...next, mode: 'CONFIRM_ASK', asks: rest }, effects: [...effects, askEffect(next, rest[0]), LISTEN] };
+  // The start-of-call questions are done: now today's day, offered from the last one.
+  const again = repeatCandidate(next);
+  if (again) return { state: { ...next, mode: 'CONFIRM_REPEAT', draft: again }, effects: [...effects, repeatQuestion(next, again), LISTEN] };
   return { state: next, effects: [...effects, LISTEN] };
 }
 
 function hangup(state: DialogState, now: string, key: ReplyKey): Step {
   const effects: Effect[] = [];
-  if (state.draft) {
+  if (state.draft && !state.draft.auto) {
     effects.push({ type: 'saveDraft', draft: draftToEntry(state, state.draft, now) });
     if (key === 'draftKept') effects.push(say(state, 'draftKept'));
   }
@@ -1040,8 +1147,23 @@ function hangup(state: DialogState, now: string, key: ReplyKey): Step {
 
 function silence(state: DialogState, seconds: number, now: string): Step {
   if (state.mode === 'IDLE' || state.mode === 'ENDED') return { state, effects: [] };
-  if (seconds >= SILENCE_END_S) return hangup(state, now, 'silenceEnd');
+  if (seconds >= SILENCE_END_S) {
+    // Being guided and still quiet: the question once more before hanging up.
+    if (state.mode === 'ASK_FIELD' && state.slotMode && !state.silenceRetried) {
+      return { state: { ...state, silenceRetried: true }, effects: [...reprompt(state), LISTEN], retry: true };
+    }
+    return hangup(state, now, 'silenceEnd');
+  }
+  // Nothing said to the opening prompt: ask one thing at a time instead of waiting.
+  if (state.mode === 'AWAIT_COMMAND' && !state.slotMode && opening(state)) return guided(state, [say(state, 'slotIntro')]);
+  // A question is waiting: ask it again rather than "main sun rahi hoon".
+  if (state.mode === 'ASK_FIELD' || state.mode === 'CONFIRM_REPEAT') return { state, effects: [...reprompt(state), LISTEN], retry: true };
   return { state, effects: [say(state, 'silenceNudge'), LISTEN], retry: true };
+}
+
+/** The start of a call: nothing understood yet, no entry under way. */
+function opening(state: DialogState): boolean {
+  return state.mode === 'AWAIT_COMMAND' && !state.draft && !state.understood && !!state.worker;
 }
 
 /** What to say again in the current mode after a failure. */
@@ -1058,6 +1180,7 @@ function reprompt(state: DialogState): Effect[] {
     case 'CONFIRM_FIX':
     case 'CONFIRM_ASK':
     case 'CONFIRM_HOUSEHOLD': return [say(state, 'confirmYesNo')];
+    case 'CONFIRM_REPEAT': return d ? [repeatQuestion(state, d)] : [];
     case 'ASK_WHAT_WRONG': return [say(state, 'askWhatWrong')];
     case 'ASK_PIN':
     case 'NEW_PIN':
@@ -1069,8 +1192,12 @@ function reprompt(state: DialogState): Effect[] {
 function failure(state: DialogState, kind: 'noise' | 'unknown'): Step {
   const failCount = state.failCount + 1;
   const s: DialogState = { ...state, failCount };
-  const yesNoOnly = state.mode === 'CONFIRM_UNDO' || state.mode === 'CONFIRM_FIX' || state.mode === 'CONFIRM_PROMISE' || state.mode === 'CONFIRM_ASK' || state.mode === 'CONFIRM_HOUSEHOLD';
+  const yesNoOnly =
+    state.mode === 'CONFIRM_UNDO' || state.mode === 'CONFIRM_FIX' || state.mode === 'CONFIRM_PROMISE' || state.mode === 'CONFIRM_ASK' ||
+    state.mode === 'CONFIRM_HOUSEHOLD' || state.mode === 'CONFIRM_REPEAT';
   const canSlot = state.mode !== 'ONBOARDING' && !yesNoOnly && !isPinMode(state) && !state.slotMode;
+  // The first thing said in the call wasn't understood: don't make them try again, ask one thing at a time.
+  if (canSlot && opening(state)) return guided(s, [say(s, 'slotIntro')]);
   if (failCount >= 2 && canSlot) {
     const draft = state.draft ?? { kind: 'work' as const, date: state.today, transcript: '' };
     return advance({ ...s, failCount: 0, slotMode: true, draft }, [say(s, 'slotIntro')]);
@@ -1108,13 +1235,14 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
   }
   if (p.intent === 'SET_LANG' && p.fields.lang && !isPinMode(s) && s.mode !== 'ONBOARDING' && s.mode !== 'CONFIRM_HOUSEHOLD') return switchLang(s, p.fields.lang);
   // "Main Sunita bol rahi hoon": someone else picked up the phone (not mid-entry, not during sign-up).
-  if (p.intent === 'SWITCH_PERSON' && s.mode !== 'ONBOARDING' && s.mode !== 'CONFIRM_HOUSEHOLD' && !s.draft) {
-    const who = switchPerson(s, p);
+  if (p.intent === 'SWITCH_PERSON' && s.mode !== 'ONBOARDING' && s.mode !== 'CONFIRM_HOUSEHOLD' && (!s.draft || s.draft.auto)) {
+    const who = switchPerson({ ...s, draft: null }, p);
     if (who) return who;
     if (isPinMode(s)) return failure(s, 'unknown');
   }
-  // "hatao" while an entry is still being confirmed: drop that draft.
-  if (p.intent === 'UNDO' && s.draft && s.mode !== 'AWAIT_COMMAND') return discardDraft(s);
+  // "hatao" while an entry is still being confirmed: drop that draft. (The call's own offer or
+  // guided question isn't the worker's entry: there, "pichhli entry hatao" undoes the last saved one.)
+  if (p.intent === 'UNDO' && s.draft && !s.draft.auto && s.mode !== 'AWAIT_COMMAND') return discardDraft(s);
 
   switch (s.mode) {
     case 'ONBOARDING': return onboarding(s, p, now);
@@ -1128,6 +1256,7 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
     case 'CONFIRM_PROMISE': return promiseAnswer(s, p, text, now);
     case 'CONFIRM_FIX': return confirmFix(s, p, text, now);
     case 'CONFIRM_ASK': return askAnswer(s, p, text, now);
+    case 'CONFIRM_REPEAT': return repeatAnswer(s, p, text, now);
     case 'CONFIRM_HOUSEHOLD': return householdAnswer(s, p);
     case 'ASK_PIN':
     case 'NEW_PIN':
@@ -1137,7 +1266,7 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
 }
 
 function ok(state: DialogState): DialogState {
-  return { ...state, failCount: 0 };
+  return { ...state, failCount: 0, understood: true };
 }
 
 function onboarding(state: DialogState, p: ParseResult, now: string): Step {
@@ -1145,8 +1274,8 @@ function onboarding(state: DialogState, p: ParseResult, now: string): Step {
   if (!name) return failure(state, 'unknown');
   const deva = p.deva?.name ?? devaName(name);
   const worker: Worker = { id: `w_${state.phone.replace(/\D/g, '') || stamp(now)}`, phone: state.phone, name, nameDeva: deva, lang: state.lang, createdAt: now };
-  const s: DialogState = { ...ok(state), worker, mode: 'AWAIT_COMMAND' };
-  return { state: s, effects: [{ type: 'createWorker', worker }, say(s, 'nameSaved', { name: { roman: name, deva } }), LISTEN] };
+  const s: DialogState = { ...state, failCount: 0, worker, mode: 'AWAIT_COMMAND' };
+  return guided(s, [{ type: 'createWorker', worker }, say(s, 'nameSaved', { name: { roman: name, deva } })]);
 }
 
 /** The person named, matched against everyone on this phone. Undefined: not an introduction after all. */
@@ -1994,6 +2123,9 @@ function discardDraft(state: DialogState): Step {
   return { state: { ...ok(state), draft: null, mode: 'AWAIT_COMMAND', slotMode: false }, effects: [...effects, say(state, 'discarded'), LISTEN] };
 }
 
+/** What can answer a guided question (a name, a number, or the whole day in one sentence). */
+const GUIDED_ANSWERS: Intent[] = ['LOG_WORK', 'UNKNOWN', 'GIVE_NAME', 'CORRECTION', 'CONFIRM_YES', 'CONFIRM_NO'];
+
 /** Questions that can be asked in the middle of an entry; the entry carries on afterwards. */
 const SIDE_QUESTIONS: Intent[] = [
   'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
@@ -2007,6 +2139,8 @@ function slotAnswer(state: DialogState, p: ParseResult, text: string, now: strin
     const side = command(state, p, text, now);
     return advance({ ...side.state, draft: d }, side.effects.filter((e) => e.type !== 'listen'));
   }
+  // Guided and nothing said yet: a payment, "kaam nahi mila", a promise… is its own sentence.
+  if (d.auto && !GUIDED_ANSWERS.includes(p.intent)) return command({ ...state, draft: null, slotMode: false, mode: 'AWAIT_COMMAND' }, p, text, now);
   let next = d;
   let filled = false;
   if (KIND_OF[p.intent] || p.intent === 'CORRECTION') {
@@ -2030,6 +2164,10 @@ function slotAnswer(state: DialogState, p: ParseResult, text: string, now: strin
 
   filled = filled || slotValue(next, f) !== undefined;
   if (!filled) return failure(state, 'unknown');
+  if (next.auto) {
+    next = { ...next };
+    delete next.auto;
+  }
   if (!next.transcript) next = { ...next, transcript: text };
   else if (!next.transcript.includes(text)) next = { ...next, transcript: `${next.transcript} · ${text}` };
   return advance({ ...ok(state), draft: { ...next, sanityOk: false } });

@@ -10,9 +10,18 @@ export interface Bilingual {
 
 const HI = {
   greet: { deva: 'नमस्ते {name} जी। आज का हिसाब बोलिए।', roman: 'Namaste {name} ji. Aaj ka hisaab boliye.' },
+  greetShort: { deva: 'नमस्ते {name} जी।', roman: 'Namaste {name} ji.' },
+  greetGuided: { deva: 'नमस्ते {name} जी। आज का हिसाब एक-एक करके लिखते हैं।', roman: 'Namaste {name} ji. Aaj ka hisaab ek-ek karke likhte hain.' },
+  greetExample: {
+    deva: 'नमस्ते {name} जी। आज का हिसाब एक साथ बोलिए, जैसे: {contractor} के यहाँ काम किया, {agreed} तय, 200 मिले।',
+    roman: 'Namaste {name} ji. Aaj ka hisaab ek saath boliye, jaise: {contractor} ke yahan kaam kiya, {agreed} tay, 200 mile.',
+  },
+  repeatQ: { deva: 'आज भी {contractor} ठेकेदार के यहाँ काम किया{place}, {agreed} तय?', roman: 'Aaj bhi {contractor} thekedaar ke yahan kaam kiya{place}, {agreed} tay?' },
+  repeatQNoRate: { deva: 'आज भी {contractor} ठेकेदार के यहाँ काम किया{place}?', roman: 'Aaj bhi {contractor} thekedaar ke yahan kaam kiya{place}?' },
+  repeatNo: { deva: 'ठीक है, एक-एक करके पूछती हूँ।', roman: 'Theek hai, ek-ek karke poochhti hoon.' },
   greetWithDraft: { deva: 'नमस्ते {name} जी। पिछली बार की एक एंट्री पुष्टि बाकी है।', roman: 'Namaste {name} ji. Pichhli baar ki ek entry pushti baaki hai.' },
   askName: { deva: 'नमस्ते! मज़दूरी हिसाब में स्वागत है। आपका नाम क्या है?', roman: 'Namaste! Mazdoori Hisaab mein swagat hai. Aapka naam kya hai?' },
-  nameSaved: { deva: 'धन्यवाद {name} जी। अब आज का हिसाब बोलिए।', roman: 'Dhanyavaad {name} ji. Ab aaj ka hisaab boliye.' },
+  nameSaved: { deva: 'धन्यवाद {name} जी। अब आज का हिसाब एक-एक करके लिखते हैं।', roman: 'Dhanyavaad {name} ji. Ab aaj ka hisaab ek-ek karke likhte hain.' },
   askNameAgain: { deva: 'बस अपना नाम बोलिए, जैसे: मेरा नाम राजू है।', roman: 'Bas apna naam boliye, jaise: mera naam Raju hai.' },
   confirmWork: {
     deva: '{date}, {contractor} ठेकेदार, {site} साइट{extra}। {agreed} तय, {paid} मिले, {balance} बाकी। सही है?',
@@ -432,9 +441,18 @@ export type ReplyKey = keyof typeof HI;
 // Marathi. Draft copy: have a native speaker review before the demo.
 const MR: Record<ReplyKey, Bilingual> = {
   greet: { deva: 'नमस्कार {name} जी। आजचा हिशोब सांगा।', roman: 'Namaskar {name} ji. Aajcha hishob sanga.' },
+  greetShort: { deva: 'नमस्कार {name} जी।', roman: 'Namaskar {name} ji.' },
+  greetGuided: { deva: 'नमस्कार {name} जी। आजचा हिशोब एकेक करून लिहू या।', roman: 'Namaskar {name} ji. Aajcha hishob ekek karun lihu ya.' },
+  greetExample: {
+    deva: 'नमस्कार {name} जी। आजचा हिशोब एकदम सांगा, जसं: {contractor} ठेकेदाराकडे काम केलं, {agreed} ठरले, 200 मिळाले।',
+    roman: 'Namaskar {name} ji. Aajcha hishob ekdam sanga, jasa: {contractor} thekedarakade kaam kela, {agreed} tharle, 200 milale.',
+  },
+  repeatQ: { deva: 'आजही {contractor} ठेकेदाराकडे काम केलं{place}, {agreed} ठरले?', roman: 'Aajhi {contractor} thekedarakade kaam kela{place}, {agreed} tharle?' },
+  repeatQNoRate: { deva: 'आजही {contractor} ठेकेदाराकडे काम केलं{place}?', roman: 'Aajhi {contractor} thekedarakade kaam kela{place}?' },
+  repeatNo: { deva: 'ठीक आहे, एकेक प्रश्न विचारू या।', roman: 'Theek aahe, ekek prashna vicharu ya.' },
   greetWithDraft: { deva: 'नमस्कार {name} जी। मागच्या वेळची एक नोंद पुष्टी बाकी आहे।', roman: 'Namaskar {name} ji. Magchya velchi ek nond pushti baaki aahe.' },
   askName: { deva: 'नमस्कार! मजुरी हिशोबमध्ये स्वागत आहे। तुमचं नाव काय?', roman: 'Namaskar! Majuri Hishob madhye swagat aahe. Tumcha naav kay?' },
-  nameSaved: { deva: 'धन्यवाद {name} जी। आता आजचा हिशोब सांगा।', roman: 'Dhanyavaad {name} ji. Aata aajcha hishob sanga.' },
+  nameSaved: { deva: 'धन्यवाद {name} जी। आता आजचा हिशोब एकेक करून लिहू या।', roman: 'Dhanyavaad {name} ji. Aata aajcha hishob ekek karun lihu ya.' },
   askNameAgain: { deva: 'फक्त तुमचं नाव सांगा, जसं: माझं नाव राजू आहे।', roman: 'Fakta tumcha naav sanga, jasa: majha naav Raju aahe.' },
   confirmWork: {
     deva: '{date}, {contractor} ठेकेदार, {site} साइट{extra}। {agreed} ठरले, {paid} मिळाले, {balance} बाकी। बरोबर आहे?',
@@ -852,9 +870,15 @@ const MR: Record<ReplyKey, Bilingual> = {
 // English: spoken in English; the Hindi line is kept underneath in captions.
 const EN_TEXT: Record<ReplyKey, string> = {
   greet: 'Hello {name}. Tell me about today’s work.',
+  greetShort: 'Hello {name}.',
+  greetGuided: 'Hello {name}. Let’s write down today’s work, one thing at a time.',
+  greetExample: 'Hello {name}. Tell me today’s work in one go, like: worked for {contractor}, {agreed} agreed, 200 received.',
+  repeatQ: 'Did you work for {contractor} again today{place}, {agreed} agreed?',
+  repeatQNoRate: 'Did you work for {contractor} again today{place}?',
+  repeatNo: 'Okay, I’ll ask one thing at a time.',
   greetWithDraft: 'Hello {name}. One entry from last time still needs your confirmation.',
   askName: 'Welcome to Mazdoori Hisaab! What is your name?',
-  nameSaved: 'Thank you, {name}. Now tell me about today’s work.',
+  nameSaved: 'Thank you, {name}. Now let’s write down today’s work, one thing at a time.',
   askNameAgain: 'Just say your name, like: my name is Raju.',
   confirmWork: '{date}, contractor {contractor}, {site} site{extra}. {agreed} agreed, {paid} received, {balance} pending. Is that right?',
   confirmWorkNoSite: '{date}, contractor {contractor}{extra}. {agreed} agreed, {paid} received, {balance} pending. Is that right?',

@@ -6,7 +6,7 @@ import { addDays } from '@/lib/parser';
 import { balanceFor, formatINR } from '@/lib/money';
 import { StatusPill } from './StatusPill';
 
-const DRAFT_MODES = new Set(['CONFIRMING', 'CONFIRM_SANITY', 'CONFIRM_CONTRACTOR', 'ASK_FIELD', 'ASK_WHAT_WRONG']);
+const DRAFT_MODES = new Set(['CONFIRMING', 'CONFIRM_SANITY', 'CONFIRM_CONTRACTOR', 'CONFIRM_REPEAT', 'ASK_FIELD', 'ASK_WHAT_WRONG']);
 
 function Row({ deva, roman, value, strong = false, tone }: { deva: string; roman: string; value: React.ReactNode; strong?: boolean; tone?: 'owed' | 'paid' }) {
   return (
@@ -125,7 +125,7 @@ export function DraftCard({ dialog, savedFlash, onAnswer }: { dialog: DialogStat
   if (!d || !DRAFT_MODES.has(dialog.mode)) return null;
 
   const pending = (v: number | undefined) => (v === undefined ? <span className="text-muted">—</span> : formatINR(v));
-  const awaitingYes = dialog.mode === 'CONFIRMING' || dialog.mode === 'CONFIRM_SANITY' || dialog.mode === 'CONFIRM_CONTRACTOR';
+  const awaitingYes = dialog.mode === 'CONFIRMING' || dialog.mode === 'CONFIRM_SANITY' || dialog.mode === 'CONFIRM_CONTRACTOR' || dialog.mode === 'CONFIRM_REPEAT';
   const days = d.kind === 'work' ? Math.max(1, d.days ?? 1) : 1;
   const when = days > 1 ? `${shortDate(addDays(d.date, -(days - 1)), dialog.today)} – ${shortDate(d.date, dialog.today)}` : shortDate(d.date, dialog.today);
 

@@ -70,7 +70,11 @@ describe('English', () => {
 
   it('replies in English and speaks the English line', () => {
     const call = new Call('en');
-    expect(said(call.log)).toEqual(['Hello Raju. Tell me about today’s work.', 'A reminder: Suresh has owed you ₹300 for nine days.']);
+    expect(said(call.log)).toEqual([
+      'Hello Raju.',
+      'A reminder: Suresh has owed you ₹300 for nine days.',
+      'Did you work for Ramesh again today, Borivali site, 650 agreed?',
+    ]);
     expect(call.say('I worked for Ramesh at Borivali site, 650 agreed, 200 received')).toEqual([
       'Today, contractor Ramesh, Borivali site. 650 agreed, 200 received, 450 pending. Is that right?',
     ]);
@@ -128,7 +132,7 @@ describe('voice PIN', () => {
     expect(said(call.send({ type: 'PIN_REJECTED', lockedOut: false }))).toEqual(['PIN galat hai. Phir se boliye.']);
     call.say('4 7 2 1');
     const d = seedDB(TODAY);
-    expect(said(call.send({ type: 'UNLOCKED', contractors: d.contractors, entries: d.entries, drafts: [] }))[0]).toBe('Namaste Raju ji. Aaj ka hisaab boliye.');
+    expect(said(call.send({ type: 'UNLOCKED', contractors: d.contractors, entries: d.entries, drafts: [] }))[0]).toBe('Namaste Raju ji.');
     expect(call.say('Ramesh ka kitna baaki hai')[0]).toContain('₹900');
   });
 

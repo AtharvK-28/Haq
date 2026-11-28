@@ -68,7 +68,7 @@ Caller ID is prefilled with the demo worker **Raju (+91 98000 00001)**. Ramesh a
 
 | # | Say | App says |
 |---|---|---|
-| 1 | *(press the mic)* | "Namaste Raju ji. Aaj ka hisaab boliye." |
+| 1 | *(press the mic)* | "Namaste Raju ji." Then any reminders and one-time questions (say "nahi" to move on), then yesterday's day offered again: "Aaj bhi Ramesh thekedaar ke yahan kaam kiya, Borivali site, 650 tay?" Answer "haan" and the money ("haan, 200 mile"), or say the whole day as in step 2. |
 | 2 | "Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile" | "Aaj, Ramesh thekedaar, Borivali site. 650 tay, 200 mile, 450 baaki. Sahi hai?" |
 | 3 | "Nahi, 650 nahi 600" → then "600 nahi 650" | Re-reads the corrected entry each time |
 | 4 | "Haan" | "Likh liya. Ramesh ka kul baaki ₹1,350." |
@@ -184,6 +184,7 @@ These use what no one else has: many workers' sealed wage records, in one place,
 | A complaint letter or claim file | **The builder's name.** Under the OSH Code, 2020, when a contractor doesn't pay, the principal employer (the builder or company whose site it is) must, and recovers it from the contractor; a helpline counsellor needs that name to make the call. While money is owed, the letter says so and points to a labelled line, "Builder / company that owns the site (principal employer):", which can be typed into on screen or filled in by hand on the printout (also on the claim file and on papers sent in Telegram). Capturing it by voice is a later step. |
 | "Aaj Ramesh ki site pe 200 square foot tile lagaya, 15 rupaye foot, 1000 mile" | **Piece rate (by the square foot).** Tilers, painters and plasterers are paid for area, and measurement is where their disputes start. The measure, its unit (square foot, or running foot when said) and the rate are heard in Hindi, Marathi and English ("300 फ़ुट, 12 रुपये फ़ुट के हिसाब से", "250 चौरस फूट, फुटाला 18 रुपये", "400 sq ft at 10 rupees per foot", "20 ka foot", "rate 25"); the wage is measure × rate unless a total is said, and it is read back first: "…200 स्क्वेयर फ़ुट, 15 रुपये फ़ुट। 3,000 तय, 1,000 मिले, 2,000 बाकी। सही है?". Saved only on "haan", with the measure and rate sealed into the entry (changing either breaks the seal), shown in the diary and on the letter's table ("Borivali · 200 sq ft × ₹15"). A piece job is not compared with a day rate or flagged as unusually high. Correcting the wage drops a measure that no longer matches it. A measure said over several days stays in the transcript only. |
 | Settings → **काम की जगह भी सील करें · Seal where you worked** | **A location stamp on each day of work (opt-in).** Off by default. Turned on, the phone is asked once for permission; after that, each day of work saved on a call also seals where the phone was, rounded to about 100 m ("19.229, 72.857 (±32 मी)"): one more proof the worker was at the site, as worker-side wage apps such as Jornaler@ keep. Changing it later breaks the seal. It never holds up a save (a recent position is reused, a fresh one gets 2.5 s, and without one the day saves as before), is kept only on work entries, and appears only in the worker's own diary and claim file: never on the verify page, in union reports, in what a co-worker sees, or anything to a contractor. Calls on the phone line and Telegram don't carry it. |
+| Start a call the day after working | **"Same as last time?"** If the worker logged a day in the last three days and nothing yet today, the call offers it again: "Aaj bhi Ramesh thekedaar ke yahan kaam kiya, Borivali site, 650 tay?" "Haan" (or the हाँ button) asks only "Kitne paise mile?"; "haan, 200 mile" or "700 tay tha, 300 mile" goes straight to the read-back; "nahi" turns into one question at a time; anything else (another contractor, "kaam nahi mila", a question, "pichhli entry hatao") is handled as itself. After a half day or piece work the wage is asked, not assumed. It comes after any start-of-call questions, and the read-back and "haan" still guard the save. |
 | "Chai break" / "चहा ब्रेक" / "tea break" | **"Haq ki baat, chai ke saath"**: one short rhyming line about a right ("Kaam kiya to daam milega, likh ke rakho to naam milega."). A new one each day; ask again for the next. 21 in Hindi (with English), 17 in Marathi, including the law since 21 Nov 2025: "Dihaadi ka daam usi shaam: shift khatm hote hi, yahi kanoon." |
 | Start a call on a festival | **Festival wishes**, right after the namaste, in the worker's language: Diwali, Eid, Holi, Ganesh Chaturthi, Christmas, Labour Day / Maharashtra Day… Gudi Padwa is wished in Marathi for everyone. Just wishes, never money talk. Dates: `lib/festivals.ts` (2026 complete; moon-dependent festivals cover both days sources give). |
 
@@ -212,14 +213,14 @@ Mobile gets a bottom tab bar; desktop gets a sidebar. Records and letters print 
 
 | Try | What happens |
 |---|---|
-| Mumble or cough twice | "Awaaz saaf nahi aayi…" then **slot mode**: "Kis thekedaar ke paas kaam kiya?" → "Kitne paise tay hue?" → "Kitne paise mile?" |
+| Mumble or cough as the first thing in a call | Straight to **one question at a time**: "Koi baat nahi, ek-ek karke poochhti hoon. Kis thekedaar ke paas kaam kiya?" → "Kitne paise tay hue?" → "Kitne paise mile?" Later in a call: "Awaaz saaf nahi aayi…" once, then the same questions. A whole sentence answers every question at once. |
 | "kal Suresh ke yahan kaam kiya saade chhe sau tay" | Understands *saade chhe sau* = 650 and *kal* = yesterday, then asks only "Kitne paise mile?" |
 | "Rakesh ne 300 diye" | Fuzzy match: "Ramesh thekedaar, Borivali wale?" |
 | "Mahesh ki Dadar site pe kaam kiya 700 tay 300 mile" | "Naya thekedaar: Mahesh. Sahi hai?" |
 | "Ramesh ki site pe kaam kiya 200 tay 650 mile" | "200 tay aur 650 mile? Sahi hai?" |
-| Stay silent | 6 s: "Main sun rahi hoon, boliye." · 15 s: "Phir se call kariye." (an unconfirmed entry is kept and read out next call) |
-| "asdf" | "Aap bol sakte hain: aaj ka kaam, kitna baaki, ya record banao. Sab jaanne ke liye boliye: madad." |
-| Change the caller ID to a new number | Voice onboarding: "Aapka naam kya hai?" → "Mera naam Sunita hai" |
+| Stay silent | At the start of a call, 6 s of silence starts the questions one at a time instead of waiting. While a question is waiting, silence asks it again; a guided question gets one more try at 15 s before "Phir se call kariye." (Anything already said is kept as a draft and read out next call; a question nobody answered is not.) |
+| "asdf" (after something else in the call) | "Aap bol sakte hain: aaj ka kaam, kitna baaki, ya record banao. Sab jaanne ke liye boliye: madad." |
+| Change the caller ID to a new number | Voice onboarding: "Aapka naam kya hai?" → "Mera naam Sunita hai" → "Dhanyavaad Sunita ji. Ab aaj ka hisaab ek-ek karke likhte hain. Kis thekedaar ke paas kaam kiya?" A new worker is asked one thing at a time until 3 days are saved; then, until 10, the opening carries an example in their own words ("…jaise: Ramesh ke yahan kaam kiya, 650 tay, 200 mile"). |
 
 ### Voice tips
 
