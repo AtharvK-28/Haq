@@ -58,7 +58,7 @@ const chats = (g.__mhTg ??= new Map<string, IvrCall>());
 const CHAT_TTL_MS = 30 * 60 * 1000;
 const MAX_TEXT = 500;
 
-const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string; tooLong: string; unclear: string; fileTip: string }> = {
+const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string; tooLong: string; unclear: string; fileTip: string; remindOff: string; remindOn: string; remindNote: string }> = {
   hi: {
     ask: 'नमस्ते! यह मज़दूरी हिसाब है: आपकी मज़दूरी की डायरी। शुरू करने के लिए नीचे “मेरा नंबर भेजिए” दबाइए। ठेकेदार से कभी संपर्क नहीं किया जाता।',
     button: '📱 मेरा नंबर भेजिए',
@@ -70,6 +70,9 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     tooLong: 'आवाज़ का संदेश 30 सेकंड से छोटा भेजिए, या लिखकर भेजिए।',
     unclear: 'आवाज़ साफ़ नहीं आई। फिर से बोलकर भेजिए, या लिखिए।',
     fileTip: 'खोलकर देखिए; प्रिंट या PDF बना सकते हैं, और यूनियन को आगे भेज सकते हैं।',
+    remindOff: 'ठीक है, अब याद नहीं दिलाऊँगी। फिर चालू करने के लिए: /remind_on',
+    remindOn: 'ठीक है, शाम 7 बजे तक हिसाब न आए तो और सुनवाई से पहले याद दिलाऊँगी।',
+    remindNote: 'शाम 7 बजे तक हिसाब न आए तो याद दिलाऊँगी (/remind_off से बंद)।',
   },
   mr: {
     ask: 'नमस्कार! हा मजुरी हिशोब आहे: तुमची मजुरीची डायरी. सुरू करण्यासाठी खाली “माझा नंबर पाठवा” दाबा. ठेकेदाराशी कधीही संपर्क केला जात नाही.',
@@ -82,6 +85,9 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     tooLong: 'आवाजाचा संदेश 30 सेकंदांपेक्षा लहान पाठवा, किंवा लिहून पाठवा.',
     unclear: 'आवाज स्पष्ट आला नाही. पुन्हा बोलून पाठवा, किंवा लिहा.',
     fileTip: 'उघडून पाहा; प्रिंट किंवा PDF करता येईल, आणि युनियनला पुढे पाठवता येईल.',
+    remindOff: 'ठीक आहे, आता आठवण करून देणार नाही. पुन्हा सुरू करण्यासाठी: /remind_on',
+    remindOn: 'ठीक आहे, संध्याकाळी 7 पर्यंत हिशोब आला नाही तर आणि सुनावणीआधी आठवण करून देईन.',
+    remindNote: 'संध्याकाळी 7 पर्यंत हिशोब आला नाही तर आठवण करून देईन (/remind_off ने बंद).',
   },
   en: {
     ask: 'Hello! This is Mazdoori Hisaab, your wage diary. To start, tap “Share my number” below. The contractor is never contacted.',
@@ -94,6 +100,9 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     tooLong: 'Please keep voice notes under 30 seconds, or type it.',
     unclear: 'I couldn’t make that out. Please send it again, or type it.',
     fileTip: 'Open it to read; you can print it or save a PDF, and forward it to a union.',
+    remindOff: 'Okay, no more reminders. To turn them back on: /remind_on',
+    remindOn: 'Okay: a reminder at 7 pm if nothing is logged, and before a hearing.',
+    remindNote: 'If nothing is logged by 7 pm, I’ll remind you (/remind_off to stop).',
   },
 };
 
@@ -215,10 +224,20 @@ export async function telegramUpdate(u: TgUpdate): Promise<TgReply | null> {
       d.links.push({ channel: 'telegram', id: key, phone: own, at: new Date().toISOString() });
     });
     chats.delete(key);
-    return converse(chatId, own, '');
+    const hello = await converse(chatId, own, '');
+    // Reminders can only be pushed with the bot token set: say so once, when the chat is linked.
+    return hello && botToken() ? { ...hello, text: `${hello.text}\n\n<i>${esc(T[lang].remindNote)}</i>` } : hello;
   }
 
   const text = (m.text ?? '').trim().slice(0, MAX_TEXT);
+  if ((text === '/remind_off' || text === '/remind_on') && phone) {
+    const quiet = text === '/remind_off';
+    await mutateDB((d) => {
+      const link = d.links?.find((l) => l.channel === 'telegram' && l.id === key);
+      if (link) link.quiet = quiet;
+    });
+    return message(chatId, esc(quiet ? T[lang].remindOff : T[lang].remindOn));
+  }
   if (text === '/unlink' || text === '/stop') {
     await mutateDB((d) => {
       d.links = (d.links ?? []).filter((l) => !(l.channel === 'telegram' && l.id === key));

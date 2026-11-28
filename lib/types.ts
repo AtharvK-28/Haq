@@ -191,7 +191,16 @@ export interface DB {
   pledges?: Pledge[];
   anchors?: Anchor[];
   /** Chats linked to a number (the Telegram line). Only the sender's own, Telegram-verified number. */
-  links?: Array<{ channel: 'telegram'; id: string; phone: string; at: string }>;
+  links?: Array<{
+    channel: 'telegram';
+    id: string;
+    phone: string;
+    at: string;
+    /** /remind_off: no reminders pushed to this chat. */
+    quiet?: boolean;
+    /** Reminders already sent (keys like "evening:2026-11-28"), so each goes once. */
+    sent?: string[];
+  }>;
 }
 
 export type Intent =
