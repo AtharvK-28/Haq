@@ -3,7 +3,7 @@
 
 import type { Contractor, Entry } from './types';
 import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince } from './money';
-import { addDays } from './parser';
+import { addDays, devaName } from './parser';
 import { countWord, dateWord, type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars } from './dialog/replies';
 
 export interface CaseFacts {
@@ -20,6 +20,7 @@ export interface CaseFacts {
   site?: string;
   /** The builder or company whose site it is, if the worker has said. */
   builder?: string;
+  builderDeva?: string;
 }
 
 /** The facts for one contractor, or undefined when nothing is owed. */
@@ -41,6 +42,7 @@ export function caseFacts(entries: Entry[], contractor: Contractor, today: strin
     cuts: mine.filter((e) => e.kind === 'deduction').reduce((s, e) => s + (e.amount ?? 0), 0),
     ...(site ? { site } : {}),
     ...(contractor.builder ? { builder: contractor.builder } : {}),
+    ...(contractor.builderDeva ? { builderDeva: contractor.builderDeva } : {}),
   };
 }
 
@@ -74,7 +76,7 @@ export function caseLines(f: CaseFacts, who: { name: Bilingual; contractor: Bili
   ];
   if (f.broken > 0) out.push({ key: 'caseBroken', vars: { count: countWord(f.broken, lang) } });
   if (f.cuts > 0) out.push({ key: 'caseCuts', vars: { amount: formatINR(f.cuts) } });
-  if (f.builder) out.push({ key: 'caseBuilder', vars: { builder: f.builder } });
+  if (f.builder) out.push({ key: 'caseBuilder', vars: { builder: { roman: f.builder, deva: f.builderDeva ?? devaName(f.builder) } } });
   out.push({ key: 'caseProof', vars: {} });
   return out;
 }

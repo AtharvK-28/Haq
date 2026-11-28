@@ -90,9 +90,9 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
           suppressContentEditableWarning
           role="textbox"
           aria-label={letter.principalLabel}
-          className="mt-1 min-h-[2.2em] whitespace-pre-wrap rounded-sm border border-dashed border-paper-line px-2 py-1 text-body text-ink-muted outline-none focus:border-primary print:border-0 print:border-b print:px-0"
+          className={`mt-1 min-h-[2.2em] whitespace-pre-wrap rounded-sm border border-dashed border-paper-line px-2 py-1 outline-none focus:border-primary print:border-0 print:border-b print:px-0 ${letter.principal ? 'text-body-lg font-semibold text-ink' : 'text-body text-ink-muted'}`}
         >
-          {letter.principalHint}
+          {letter.principal ?? letter.principalHint}
         </div>
 
         <h2 className="mt-8 text-label uppercase text-ink-muted">{letter.tableTitle}</h2>

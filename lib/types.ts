@@ -105,6 +105,8 @@ export interface Contractor {
   defaultSite?: string;
   /** The builder or company whose site it is (the principal employer), as the worker said it. */
   builder?: string;
+  /** …and in Devanagari, when it was said that way ("लोढा"). */
+  builderDeva?: string;
 }
 
 /**
@@ -214,6 +216,8 @@ export interface DB {
 export type Intent =
   /** "Helpline pe kya bolun?": the case, read out to say on the call. */
   | 'HELPLINE'
+  /** "Ramesh ki site Lodha builder ki hai": who owns the site (the principal employer). */
+  | 'SET_BUILDER'
   | 'LOG_WORK'
   | 'LOG_PAYMENT'
   | 'ASK_BALANCE'
@@ -288,6 +292,8 @@ export interface ParseFields {
   introStrong?: boolean;
   /** COMPLAINT_FILED: where it was handed in. */
   office?: ComplaintOffice;
+  /** SET_BUILDER: the builder or company named. */
+  builder?: string;
   /** GOAL_SET: the festival it is for. */
   label?: string;
   /** SAVE: money taken out of the gullak. */
@@ -344,7 +350,7 @@ export interface ParseResult {
   /** Every number heard, in order (used for slot answers). */
   amounts: number[];
   /** Devanagari forms as heard, for TTS read-back. */
-  deva?: { contractor?: string; site?: string; name?: string };
+  deva?: { contractor?: string; site?: string; name?: string; builder?: string };
   engine?: 'rules' | 'llm';
 }
 

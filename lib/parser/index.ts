@@ -5,7 +5,7 @@ import { normalize } from './normalize';
 import { detectIntent } from './intents';
 import {
   dateWasSaid, extractAmounts, extractContractor, extractCorrection, extractDate, extractDays, extractDueDate, extractName,
-  extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractPiece, extractSite,
+  extractBuilder, extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractPiece, extractSite, savedContractorIn,
 } from './entities';
 import { hasKw, isKw } from './normalize';
 import type { Lang } from '../types';
@@ -164,6 +164,20 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     else if (any(['union', 'यूनियन', 'युनियन', 'sangathan', 'संगठन', 'संघटना', 'sanghatana'])) fields.office = 'union';
     else if (any(['police', 'पुलिस', 'पोलीस', 'thana', 'थाना', 'thane', 'ठाणे', 'chowki', 'चौकी'])) fields.office = 'police';
     else if (any(['helpline', 'हेल्पलाइन', '1800'])) fields.office = 'helpline';
+  }
+  // "Ramesh ki site Lodha builder ki hai": the builder, and the saved contractor if one is named.
+  if (intent === 'SET_BUILDER') {
+    const b = extractBuilder(tokens, ctx.contractors);
+    if (b) {
+      fields.builder = b.display;
+      if (b.deva) deva.builder = b.deva;
+      const c = savedContractorIn(tokens, ctx.contractors, b.index);
+      if (c) {
+        match = matchContractor(c.display, ctx.contractors);
+        const saved = match.status === 'auto' ? ctx.contractors.find((x) => x.id === match?.id) : undefined;
+        fields.contractor = saved ? saved.name : c.display;
+      }
+    }
   }
   if (intent === 'RECONCILE') {
     resolveContractor(false);

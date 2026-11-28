@@ -46,6 +46,18 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
 
 export type Saved = Entry & { corroborations?: number };
 
+/** The builder whose site a contractor works on, as the worker confirmed it. Plain words only. */
+export function setBuilder(db: DB, w: Worker, contractorId: string, builder: string, builderDeva?: string): boolean {
+  const c = db.contractors.find((x) => x.id === contractorId && x.workerId === w.id);
+  const name = builder.trim().slice(0, 40);
+  if (!c || !/^[\p{L}\p{M}][\p{L}\p{M} .&'-]*$/u.test(name)) return false;
+  c.builder = name;
+  const deva = builderDeva?.trim().slice(0, 40);
+  if (deva && /^[\p{L}\p{M} .-]+$/u.test(deva)) c.builderDeva = deva;
+  else delete c.builderDeva;
+  return true;
+}
+
 /** Notes about the worker's own day or money, not about any contractor. */
 const OWN_KINDS = new Set<EntryKind>(['nowork', 'goal', 'saving']);
 

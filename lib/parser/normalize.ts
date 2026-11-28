@@ -16,7 +16,7 @@ export type Keyword =
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
   | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW'
-  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE';
+  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE' | 'BUILDER';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -156,6 +156,8 @@ kw('HOURS', 'घंटे घंटा ghante ghanta तास taas tas hours ho
 kw('SQFT', 'sqft ft फुट फूट फीट foot feet fut phoot फुटाला futala');
 kw('RFT', 'rft');
 kw('PER', 'per प्रति prati');
+// The principal employer: "Lodha builder ki site hai", "the site belongs to Godrej"
+kw('BUILDER', 'builder बिल्डर बिल्डरची बिल्डरचा बिल्डरकी company कंपनी कंपनीची developer डेवलपर डेव्हलपर belongs owns');
 // India Labourline: "helpline pe kya bolun?"
 kw('HELPLINE', 'helpline हेल्पलाइन हेल्पलाईन labourline लेबरलाइन लेबरलाईन helplinela हेल्पलाइनला हेल्पलाईनला लेबरलाइनला helplinevar हेल्पलाइनवर');
 

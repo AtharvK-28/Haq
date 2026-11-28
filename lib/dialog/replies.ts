@@ -20,6 +20,13 @@ const HI = {
   caseBuilder: { deva: 'साइट {builder} की है।', roman: 'Site {builder} ki hai.' },
   caseProof: { deva: 'मेरे पास हर दिन का रिकॉर्ड है, आवाज़ से दर्ज और सील किया हुआ।', roman: 'Mere paas har din ka record hai, awaaz se darj aur seal kiya hua.' },
   caseNumber: { deva: 'इंडिया लेबरलाइन का नंबर: 1800 833 9020, कॉल मुफ़्त है।', roman: 'India Labourline ka number: 1800 833 9020, call muft hai.' },
+  builderQ: { deva: '{contractor} ठेकेदार की साइट {builder} की है। सही है?', roman: '{contractor} thekedaar ki site {builder} ki hai. Sahi hai?' },
+  builderSaved: {
+    deva: 'लिख लिया। शिकायत पत्र में यह नाम आएगा: ठेकेदार पैसे न दे, तो बिल्डर की ज़िम्मेदारी है।',
+    roman: 'Likh liya. Shikayat patra mein yeh naam aayega: thekedaar paise na de, to builder ki zimmedari hai.',
+  },
+  builderNo: { deva: 'ठीक है, नहीं लिखा।', roman: 'Theek hai, nahi likha.' },
+  builderWho: { deva: 'किस ठेकेदार की साइट? ऐसे बोलिए: रमेश की साइट लोढा बिल्डर की है।', roman: 'Kis thekedaar ki site? Aise boliye: Ramesh ki site Lodha builder ki hai.' },
   caseNothing: { deva: 'अभी किसी ठेकेदार पर आपका कुछ बाकी नहीं है। इंडिया लेबरलाइन का नंबर: 1800 833 9020।', roman: 'Abhi kisi thekedaar par aapka kuch baaki nahi hai. India Labourline ka number: 1800 833 9020.' },
   greetGuided: { deva: 'नमस्ते {name} जी। आज का हिसाब एक-एक करके लिखते हैं।', roman: 'Namaste {name} ji. Aaj ka hisaab ek-ek karke likhte hain.' },
   greetExample: {
@@ -461,6 +468,13 @@ const MR: Record<ReplyKey, Bilingual> = {
   caseBuilder: { deva: 'साइट {builder} ची आहे।', roman: 'Site {builder} chi aahe.' },
   caseProof: { deva: 'माझ्याकडे रोजचा रेकॉर्ड आहे, आवाजात नोंदवलेला आणि सील केलेला।', roman: 'Majhyakade rojcha record aahe, aavajat nondavlela ani seal kelela.' },
   caseNumber: { deva: 'इंडिया लेबरलाइनचा नंबर: 1800 833 9020, फोन मोफत आहे।', roman: 'India Labourline cha number: 1800 833 9020, phone mofat aahe.' },
+  builderQ: { deva: '{contractor} ठेकेदाराची साइट {builder} ची आहे। बरोबर आहे?', roman: '{contractor} thekedarachi site {builder} chi aahe. Barobar aahe?' },
+  builderSaved: {
+    deva: 'लिहून घेतलं। तक्रार अर्जात हे नाव येईल: ठेकेदाराने पैसे दिले नाहीत, तर बिल्डरची जबाबदारी आहे।',
+    roman: 'Lihun ghetla. Takrar arjat he naav yeil: thekedarane paise dile nahit, tar builderchi jababdari aahe.',
+  },
+  builderNo: { deva: 'ठीक आहे, नाही लिहिलं।', roman: 'Theek aahe, nahi lihila.' },
+  builderWho: { deva: 'कोणत्या ठेकेदाराची साइट? असं सांगा: रमेशची साइट लोढा बिल्डरची आहे।', roman: 'Konatya thekedarachi site? Asa sanga: Rameshchi site Lodha builderchi aahe.' },
   caseNothing: { deva: 'आत्ता कोणत्याही ठेकेदाराकडे तुमचं काही बाकी नाही। इंडिया लेबरलाइनचा नंबर: 1800 833 9020।', roman: 'Aatta konatyahi thekedarakade tumcha kahi baaki nahi. India Labourline cha number: 1800 833 9020.' },
   greetGuided: { deva: 'नमस्कार {name} जी। आजचा हिशोब एकेक करून लिहू या।', roman: 'Namaskar {name} ji. Aajcha hishob ekek karun lihu ya.' },
   greetExample: {
@@ -901,6 +915,10 @@ const EN_TEXT: Record<ReplyKey, string> = {
   caseProof: 'I have a record of every day, confirmed by voice and sealed.',
   caseNumber: 'India Labourline: 1800 833 9020, the call is free.',
   caseNothing: 'Nothing is owed to you right now. India Labourline: 1800 833 9020.',
+  builderQ: 'Contractor {contractor}’s site belongs to {builder}. Is that right?',
+  builderSaved: 'Saved. This name goes on the complaint letter: if the contractor doesn’t pay, the builder must.',
+  builderNo: 'Okay, not saved.',
+  builderWho: 'Whose site? Say it like: Ramesh’s site belongs to Lodha builder.',
   greetGuided: 'Hello {name}. Let’s write down today’s work, one thing at a time.',
   greetExample: 'Hello {name}. Tell me today’s work in one go, like: worked for {contractor}, {agreed} agreed, 200 received.',
   repeatQ: 'Did you work for {contractor} again today{place}, {agreed} agreed?',

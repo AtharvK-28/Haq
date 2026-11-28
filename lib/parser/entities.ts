@@ -345,6 +345,55 @@ export function extractOvertime(tokens: Token[]): { overtime?: number; hours?: n
   return out;
 }
 
+const SAID_TAIL = new Set(['hai', 'है', 'aahe', 'आहे', 'tha', 'था', 'thi', 'थी', 'hota', 'होता', 'hoti', 'होती']);
+
+/**
+ * Who owns the site, the builder or company (the principal employer): "Lodha builder", "builder Lodha
+ * hai", "the site belongs to Godrej", "Lodha ki site hai", "साइट लोढाची आहे". Never a contractor or
+ * site the worker already has. With "builder"/"company", the nearest other name; without, only the
+ * plain "<name> ki site hai" / "site <name> ki hai" shape.
+ */
+export function extractBuilder(tokens: Token[], contractors: Contractor[]): Named | undefined {
+  const known = contractors.flatMap((c) => [c.name, ...c.aliases, ...(c.defaultSite ? [c.defaultSite] : [])]);
+  const free = (i: number): WordToken | undefined => {
+    const t = tokens[i];
+    if (!isNameWord(t)) return undefined;
+    return known.some((k) => nameSimilarity(k, t.roman) >= AUTO_MATCH || k === t.raw) ? undefined : t;
+  };
+  const b = tokens.findIndex((t) => isKw(t, 'BUILDER'));
+  if (b >= 0) {
+    for (let d = 1; d <= 3; d++) {
+      for (const j of [b - d, b + d]) {
+        const t = j >= 0 && j < tokens.length ? free(j) : undefined;
+        if (t) return named(t, j);
+      }
+    }
+    return undefined;
+  }
+  const s = tokens.findIndex((t) => isKw(t, 'SITE'));
+  const last = tokens[tokens.length - 1];
+  if (s < 0 || !(last?.kind === 'word' && SAID_TAIL.has(last.raw))) return undefined;
+  if (s >= 2 && isKw(tokens[s - 1], 'OF')) {
+    const t = free(s - 2);
+    if (t) return named(t, s - 2);
+  }
+  if (isKw(tokens[s + 2], 'OF')) {
+    const t = free(s + 1);
+    if (t) return named(t, s + 1);
+  }
+  return undefined;
+}
+
+/** A saved contractor named anywhere (other than at `skip`): "Ramesh ki site Lodha ki hai". */
+export function savedContractorIn(tokens: Token[], contractors: Contractor[], skip: number): Named | undefined {
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (i === skip || !isNameWord(t)) continue;
+    if (contractors.some((c) => nameSimilarity(c.name, t.roman) >= AUTO_MATCH || c.aliases.includes(t.raw))) return named(t, i);
+  }
+  return undefined;
+}
+
 export type PieceUnit = 'sqft' | 'rft';
 
 /**

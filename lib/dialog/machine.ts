@@ -108,7 +108,12 @@ export type PendingAsk =
   /** After "hisaab milao" finds a gap: make the complaint letter? (the question is part of that reply) */
   | { kind: 'complaint'; contractorId: string }
   /** An advance that never shrinks, or cuts beyond it: asked, never declared. */
-  | { kind: 'peshgi'; signal: PeshgiSignal };
+  | { kind: 'peshgi'; signal: PeshgiSignal }
+  /** "Ramesh ki site Lodha builder ki hai": read back before it is kept. */
+  | { kind: 'builder'; contractorId: string; builder: string; builderDeva?: string };
+
+/** Questions put at the start of a call (after these, the last day may be offered again). */
+const START_ASKS = new Set<PendingAsk['kind']>(['witness', 'crew', 'collective', 'escalate', 'peshgi']);
 
 export interface DialogState {
   mode: Mode;
@@ -229,6 +234,8 @@ export type Effect =
   | { type: 'switchWorker'; phone: string }
   /** A new person on this phone: make their diary, then switch to it. */
   | { type: 'createHousehold'; name: string; nameDeva?: string }
+  /** The builder whose site it is, for a contractor (confirmed by "haan"). */
+  | { type: 'setBuilder'; contractorId: string; builder: string; builderDeva?: string }
   | { type: 'endSession' };
 
 export interface Step {
@@ -949,6 +956,18 @@ function helplineCase(s: DialogState, p: ParseResult): Step {
   return reply(s, [say(s, 'caseIntro'), ...lines.map((l) => say(s, l.key, l.vars)), say(s, 'caseNumber'), { type: 'openClaim', contractorId: c.id }]);
 }
 
+/** "Ramesh ki site Lodha builder ki hai": for the named contractor, or the one last worked for. */
+function builderAsk(s: DialogState, p: ParseResult): Step {
+  const builder = p.fields.builder;
+  if (!builder) return failure(s, 'unknown');
+  const named = p.match?.status === 'auto' ? byId(s, p.match.id) : undefined;
+  const last = lastWork(s);
+  const c = named ?? (last ? byId(s, last.contractorId) : undefined);
+  if (!c) return reply(s, [say(s, 'builderWho')]);
+  const ask: PendingAsk = { kind: 'builder', contractorId: c.id, builder, ...(p.deva?.builder ? { builderDeva: p.deva.builder } : {}) };
+  return { state: { ...s, mode: 'CONFIRM_ASK', asks: [ask] }, effects: [askEffect(s, ask), LISTEN] };
+}
+
 /** Days of work saved before the call stops guiding by default. */
 export const GUIDED_UNTIL = 3;
 /** Below this many saved days, the opening prompt carries an example in the worker's own words. */
@@ -1059,6 +1078,10 @@ function askEffect(state: DialogState, ask: PendingAsk): Effect {
     }
     case 'complaint':
       return say(state, 'confirmYesNo');
+    case 'builder': {
+      const c = byId(state, ask.contractorId);
+      return say(state, 'builderQ', { contractor: c ? savedContractorVar(c) : nameVar(''), builder: nameVar(ask.builder, ask.builderDeva) });
+    }
     case 'peshgi': {
       const c = byId(state, ask.signal.contractorId);
       const g = ask.signal;
@@ -1124,6 +1147,16 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
       else effects.push(say(s, 'reconcileKept'));
       break;
     }
+    case 'builder': {
+      if (!yes) {
+        effects.push(say(s, 'builderNo'));
+        break;
+      }
+      const { contractorId, builder, builderDeva } = ask;
+      effects.push({ type: 'setBuilder', contractorId, builder, ...(builderDeva ? { builderDeva } : {}) }, say(s, 'builderSaved'));
+      next = { ...s, contractors: s.contractors.map((c) => (c.id === contractorId ? { ...c, builder, ...(builderDeva ? { builderDeva } : {}) } : c)) };
+      break;
+    }
     case 'escalate': {
       const c = byId(s, ask.contractorId);
       effects.push({ type: 'escalate', contractorId: ask.contractorId, stage: ask.stage });
@@ -1136,7 +1169,7 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
   }
   if (rest.length) return { state: { ...next, mode: 'CONFIRM_ASK', asks: rest }, effects: [...effects, askEffect(next, rest[0]), LISTEN] };
   // The start-of-call questions are done: now today's day, offered from the last one.
-  const again = repeatCandidate(next);
+  const again = START_ASKS.has(ask.kind) ? repeatCandidate(next) : undefined;
   if (again) return { state: { ...next, mode: 'CONFIRM_REPEAT', draft: again }, effects: [...effects, repeatQuestion(next, again), LISTEN] };
   return { state: next, effects: [...effects, LISTEN] };
 }
@@ -1436,6 +1469,8 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return complaint(s, p);
     case 'HELPLINE':
       return helplineCase(s, p);
+    case 'SET_BUILDER':
+      return builderAsk(s, p);
     case 'SET_PIN':
       return { state: { ...s, mode: 'NEW_PIN', pendingPin: undefined }, effects: [say(s, 'askNewPin'), LISTEN] };
     case 'WORKDAYS': {

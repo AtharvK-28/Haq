@@ -2,6 +2,7 @@
 
 import type { Intent, ParseContext } from '../types';
 import { hasKw, isKw, type Keyword, type Token } from './normalize';
+import { extractBuilder } from './entities';
 
 const raw = (tokens: Token[]) => tokens.flatMap((t) => (t.kind === 'num' ? [] : [t.raw.toLowerCase()]));
 
@@ -69,6 +70,10 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "helpline pe kya bolun?" / "labour line ko kya bataun": the case to say on the call
   // ("do" in "what do I tell" is a number word, so money words decide, not the count of numbers)
   if (has('HELPLINE') && !has('COMPLAINT') && !has('HEARING') && !has('TAY') && !has('MILE') && !has('DIYE')) return 'HELPLINE';
+
+  // "Ramesh ki site Lodha builder ki hai": who owns the site. Only as a statement on its own.
+  const plainStatement = nums === 0 && !has('KAAM') && !has('KIYA') && !has('MILE') && !has('DIYE') && !has('TAY') && !has('INJURY') && !has('KAHAN') && !has('KITNA') && !has('COMPLAINT');
+  if (plainStatement && extractBuilder(tokens, ctx.contractors)) return 'SET_BUILDER';
 
   // "kya kya kar sakte ho?", "madad"
   if (has('HELP') && short && nums === 0) return 'HELP';

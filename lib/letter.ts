@@ -21,6 +21,8 @@ export interface Letter {
   /** "Builder / company that owns the site (principal employer):", with a blank to fill in by hand. */
   principalLabel: string;
   principalHint: string;
+  /** The builder, when the worker has said it (otherwise the line stays blank to fill in by hand). */
+  principal?: string;
   subject: string;
   salutation: string;
   paragraphs: string[];
@@ -130,7 +132,9 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
     age: String(oldestDays),
     code: f.code,
   };
-  const base = { lang, rows, notes, owed, totals: { days: work.length, earned, received, owed, oldestDays } };
+  const builder = f.contractor.builder;
+  const principal = builder ? (lang === 'en' ? builder : f.contractor.builderDeva ?? devaName(builder)) : undefined;
+  const base = { lang, rows, notes, owed, totals: { days: work.length, earned, received, owed, oldestDays }, ...(principal ? { principal } : {}) };
   // Code on Wages, 2019 (in force since 21 November 2025), s. 17(1)(i): a worker engaged on a daily
   // basis is to be paid "at the end of the shift". Said only when something is actually held back.
   const late = owed > 0 && oldestDays > 0;

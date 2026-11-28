@@ -59,7 +59,7 @@ export function paperHtml(p: { kind: PaperKind; letter: Letter; phone: string; c
 <p class="b">${esc(l.subject)}</p>
 <p>${esc(l.salutation)}</p>
 ${l.paragraphs.map((x) => `<p>${esc(x)}</p>`).join('\n')}
-<p class="b">${esc(l.principalLabel)}<br><span class="hint">&nbsp;</span></p>`;
+<p class="b">${esc(l.principalLabel)}<br><span class="hint">${l.principal ? esc(l.principal) : '&nbsp;'}</span></p>`;
 
   return `<!doctype html>
 <html lang="${lang === 'en' ? 'en' : lang}">

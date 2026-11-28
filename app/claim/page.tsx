@@ -130,9 +130,9 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
             suppressContentEditableWarning
             role="textbox"
             aria-label={letter.principalLabel}
-            className="mt-1 min-h-[2em] whitespace-pre-wrap rounded-sm border border-dashed border-paper-line bg-paper px-2 py-1 text-body text-ink-muted outline-none focus:border-primary print:px-0"
+            className={`mt-1 min-h-[2em] whitespace-pre-wrap rounded-sm border border-dashed border-paper-line bg-paper px-2 py-1 outline-none focus:border-primary print:px-0 ${letter.principal ? 'font-semibold text-ink' : 'text-body text-ink-muted'}`}
           >
-            {letter.principalHint}
+            {letter.principal ?? letter.principalHint}
           </div>
         </header>
 

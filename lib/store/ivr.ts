@@ -12,7 +12,7 @@ import { initialState, reduce, expectationFor, isPinMode, SILENCE_END_S, SILENCE
 import { mutateDB, readDB } from './db';
 import { normalizePhone, sessionFor, workerByPhone } from './queries';
 import { checkPin, forgetWorker, issueToken, pinHash } from './auth';
-import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry, addHousehold, markPeshgi } from './actions';
+import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry, addHousehold, markPeshgi, setBuilder } from './actions';
 import { contractorReport, rateReport } from '../insights';
 import { spokenText } from '../speech/ttsText';
 import { todayIST } from '../today';
@@ -184,6 +184,12 @@ export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
         more({ type: 'CREW_RESULT', found: r.found, missing: r.missing });
         break;
       }
+      case 'setBuilder':
+        await mutateDB((db) => {
+          const w = workerByPhone(db, call.phone);
+          if (w) setBuilder(db, w, e.contractorId, e.builder, e.builderDeva);
+        });
+        break;
       case 'answerWitness':
       case 'answerCrew':
       case 'pledge':
