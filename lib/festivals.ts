@@ -41,7 +41,7 @@ export const FESTIVALS: Festival[] = [
   },
   {
     // Gudi Padwa is greeted in Marathi for everyone: it is Maharashtra's new year.
-    id: 'gudipadwa', dates: ['2026-03-19'],
+    id: 'gudipadwa', dates: ['2026-03-19', '2027-04-07'],
     wish: {
       hi: { deva: 'गुढीपाडव्याच्या हार्दिक शुभेच्छा! गुड़ी पड़वा की शुभकामनाएँ।', roman: 'Gudhipadvyachya hardik shubhechha! Gudi Padwa ki shubhkaamnayein.' },
       mr: { deva: 'गुढीपाडव्याच्या आणि नवीन वर्षाच्या हार्दिक शुभेच्छा!', roman: 'Gudhipadvyachya ani navin varshachya hardik shubhechha!' },
@@ -70,7 +70,7 @@ export const FESTIVALS: Festival[] = [
     wish: { hi: { deva: 'स्वतंत्रता दिवस की शुभकामनाएँ!', roman: 'Swatantrata Diwas ki shubhkaamnayein!' }, mr: { deva: 'स्वातंत्र्य दिनाच्या शुभेच्छा!', roman: 'Swatantrya dinachya shubhechha!' }, en: en('स्वतंत्रता दिवस की शुभकामनाएँ!', 'Happy Independence Day!') },
   },
   {
-    id: 'rakhi', dates: ['2026-08-28'],
+    id: 'rakhi', dates: ['2026-08-28', '2027-08-17'],
     wish: { hi: { deva: 'रक्षाबंधन की शुभकामनाएँ!', roman: 'Raksha Bandhan ki shubhkaamnayein!' }, mr: { deva: 'रक्षाबंधनाच्या शुभेच्छा!', roman: 'Rakshabandhanachya shubhechha!' }, en: en('रक्षाबंधन की शुभकामनाएँ!', 'Happy Raksha Bandhan!') },
   },
   {
@@ -82,11 +82,11 @@ export const FESTIVALS: Festival[] = [
     },
   },
   {
-    id: 'dussehra', dates: ['2026-10-20', '2026-10-21'],
+    id: 'dussehra', dates: ['2026-10-20', '2026-10-21', '2027-10-09'],
     wish: { hi: { deva: 'दशहरे की शुभकामनाएँ!', roman: 'Dussehre ki shubhkaamnayein!' }, mr: { deva: 'दसऱ्याच्या हार्दिक शुभेच्छा!', roman: 'Dasaryachya hardik shubhechha!' }, en: en('दशहरे की शुभकामनाएँ!', 'Happy Dussehra!') },
   },
   {
-    id: 'diwali', dates: ['2026-11-08', '2026-11-09'],
+    id: 'diwali', dates: ['2026-11-08', '2026-11-09', '2027-10-29'],
     wish: {
       hi: { deva: 'दिवाली की शुभकामनाएँ! आपके घर रोशनी और ख़ुशियाँ रहें।', roman: 'Diwali ki shubhkaamnayein! Aapke ghar roshni aur khushiyan rahein.' },
       mr: { deva: 'दिवाळीच्या हार्दिक शुभेच्छा! घरात आनंद आणि प्रकाश नांदो।', roman: 'Diwalichya hardik shubhechha! Gharat anand ani prakash nando.' },
@@ -103,4 +103,45 @@ export const FESTIVALS: Festival[] = [
 export function festivalOn(today: string): Festival | undefined {
   const md = today.slice(5);
   return FESTIVALS.find((f) => f.yearly?.includes(md) || f.dates?.includes(today));
+}
+
+/** Festival names as said (for "Diwali tak 5000 bachane hain"). */
+const SAID: Record<string, string[]> = {
+  diwali: ['diwali', 'divali', 'दिवाली', 'दीवाली', 'दिवाळी', 'deepavali', 'दीपावली'],
+  holi: ['holi', 'होली', 'होळी'],
+  eid: ['eid', 'ईद'],
+  ganesh: ['ganpati', 'ganesh', 'गणपति', 'गणपती', 'गणेश'],
+  dussehra: ['dussehra', 'dasara', 'dashahra', 'दशहरा', 'दसरा'],
+  rakhi: ['rakhi', 'राखी', 'rakshabandhan', 'रक्षाबंधन'],
+  christmas: ['christmas', 'क्रिसमस', 'ख्रिसमस'],
+  sankranti: ['sankranti', 'संक्रांति', 'संक्रांत'],
+  gudipadwa: ['padwa', 'पाडवा', 'पड़वा', 'गुढीपाडवा'],
+};
+
+/** How each festival is named in replies: Hindi, Marathi, English. */
+export const FESTIVAL_NAME: Record<string, Record<Lang, Bilingual>> = {
+  diwali: { hi: { deva: 'दिवाली', roman: 'Diwali' }, mr: { deva: 'दिवाळी', roman: 'Diwali' }, en: { deva: 'दिवाली', roman: 'Diwali' } },
+  holi: { hi: { deva: 'होली', roman: 'Holi' }, mr: { deva: 'होळी', roman: 'Holi' }, en: { deva: 'होली', roman: 'Holi' } },
+  eid: { hi: { deva: 'ईद', roman: 'Eid' }, mr: { deva: 'ईद', roman: 'Eid' }, en: { deva: 'ईद', roman: 'Eid' } },
+  ganesh: { hi: { deva: 'गणपति', roman: 'Ganpati' }, mr: { deva: 'गणपती', roman: 'Ganpati' }, en: { deva: 'गणपति', roman: 'Ganpati' } },
+  dussehra: { hi: { deva: 'दशहरा', roman: 'Dussehra' }, mr: { deva: 'दसरा', roman: 'Dasara' }, en: { deva: 'दशहरा', roman: 'Dussehra' } },
+  rakhi: { hi: { deva: 'राखी', roman: 'Rakhi' }, mr: { deva: 'राखी', roman: 'Rakhi' }, en: { deva: 'राखी', roman: 'Rakhi' } },
+  christmas: { hi: { deva: 'क्रिसमस', roman: 'Christmas' }, mr: { deva: 'ख्रिसमस', roman: 'Christmas' }, en: { deva: 'क्रिसमस', roman: 'Christmas' } },
+  sankranti: { hi: { deva: 'संक्रांति', roman: 'Sankranti' }, mr: { deva: 'संक्रांत', roman: 'Sankrant' }, en: { deva: 'संक्रांति', roman: 'Sankranti' } },
+  gudipadwa: { hi: { deva: 'गुड़ी पड़वा', roman: 'Gudi Padwa' }, mr: { deva: 'गुढीपाडवा', roman: 'Gudhipadwa' }, en: { deva: 'गुड़ी पड़वा', roman: 'Gudi Padwa' } },
+};
+
+/** The festival a word names, if any ("दिवाळीपर्यंत" works too). */
+export function festivalSaid(word: string): string | undefined {
+  const w = word.toLowerCase();
+  return Object.keys(SAID).find((id) => SAID[id].some((n) => w === n || ((n.length >= 5 || /[^ -]/.test(n)) && w.startsWith(n))));
+}
+
+/** The next day of a festival, from today on (only days the calendar actually knows). */
+export function nextFestivalDate(id: string, today: string): string | undefined {
+  const f = FESTIVALS.find((x) => x.id === id);
+  if (!f) return undefined;
+  const y = Number(today.slice(0, 4));
+  const days = [...(f.dates ?? []), ...(f.yearly ?? []).flatMap((md) => [`${y}-${md}`, `${y + 1}-${md}`])].filter((d) => d >= today).sort();
+  return days[0];
 }

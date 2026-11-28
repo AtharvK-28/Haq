@@ -97,6 +97,13 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "kaun si yojana milegi?" / "welfare board ki yojana"
   if (has('YOJANA') && nums === 0) return 'SCHEMES';
 
+  // The gullak: a goal, money put aside or taken out, or how much is saved
+  const w0 = raw(tokens);
+  const wantSave = w0.includes('save') && (w0.includes('want') || w0.includes('need') || w0.includes('by'));
+  if ((has('GOAL') || wantSave) && nums > 0) return 'GOAL_SET';
+  if (nums > 0 && (has('SAVED') || (has('GULLAK') && !has('KAAM')))) return 'SAVE';
+  if (nums === 0 && (has('GULLAK') || has('GOAL') || (has('SAVED') && (has('KITNA') || question)))) return 'GOAL_STATUS';
+
   // A complaint after it is handed in: closed, asked about, filed, or a hearing date
   const aboutComplaint = has('COMPLAINT') || has('HEARING');
   // "band" stays the OFF word ("union share band karo"); with a complaint it means closed.

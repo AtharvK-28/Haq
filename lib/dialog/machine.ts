@@ -11,6 +11,8 @@ import { matchPayer, parseBankSms } from '../sms';
 import { yearReview } from '../year';
 import { reconcile } from '../reconcile';
 import { complaintCases, hearingNudge, openCases, paidSince } from '../complaints';
+import { goalProgress, savedOn, savedTotal, type GoalProgress } from '../savings';
+import { FESTIVAL_NAME } from '../festivals';
 import { MAX_HOUSEHOLD, normalizePhone } from '../phone';
 import { nameSimilarity } from '../parser/fuzzy';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
@@ -124,6 +126,8 @@ export interface DialogState {
   fix?: { id: string; field: 'agreed' | 'paid'; to: number };
   /** CONFIRM_ASK: the questions still to put (the first is being asked). */
   asks?: PendingAsk[];
+  /** The gullak was mentioned after a payment in this call (once is enough). */
+  goalNudged?: boolean;
   /** The legal minimum day wage on this server (₹), if known. */
   minWage?: number;
   /** Said once per call, after the first save below the minimum. */
@@ -697,6 +701,8 @@ function entryLine(state: DialogState, group: Entry[]): { key: ReplyKey; vars: R
     case 'nowork': return { key: 'lineNoWork', vars: { date } };
     case 'photo': return { key: 'linePhoto', vars: { date } };
     case 'agreement': return { key: 'lineAgreement', vars: { date, contractor, rate: formatNum(first.rate ?? 0) } };
+    case 'goal': return { key: 'lineGoal', vars: { amount: formatNum(first.amount ?? 0) } };
+    case 'saving': return { key: first.withdraw ? 'lineWithdraw' : 'lineSaving', vars: { date, amount: formatNum(first.amount ?? 0) } };
     case 'complaint':
       if (first.stage === 'hearing') return { key: 'lineHearing', vars: { contractor, due: dueVar(state, first.dueDate ?? first.date) } };
       return { key: first.stage === 'closed' ? 'lineComplaintClosed' : 'lineComplaintFiled', vars: { date, contractor } };
@@ -1201,6 +1207,12 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return complaintNote(s, p, text, now, 'closed');
     case 'COMPLAINT_STATUS':
       return complaintStatus(s, p);
+    case 'GOAL_SET':
+      return goalSet(s, p, text, now);
+    case 'SAVE':
+      return saveMoney(s, p, text, now);
+    case 'GOAL_STATUS':
+      return goalStatus(s);
     case 'YEAR_REVIEW': {
       const y = yearReview(s.entries, s.contractors, s.today);
       if (!y.days || !y.top) return reply(s, [say(s, 'yearEmpty')]);
@@ -1457,6 +1469,99 @@ function smsPayment(state: DialogState, text: string): Step {
   // Anything being confirmed now waits its turn; nothing is lost.
   const queued = s.draft ? [s.draft, ...s.queuedDrafts] : s.queuedDrafts;
   return advance({ ...s, draft: d, queuedDrafts: queued, asks: undefined, mode: 'AWAIT_COMMAND' }, pre);
+}
+
+/** "Diwali ke liye " / "दिवाळीसाठी " / " for Diwali" (empty for a goal without a festival). */
+function goalFor(g: GoalProgress, lang: ReplyLang): Bilingual {
+  const name = g.goal.label ? FESTIVAL_NAME[g.goal.label]?.[lang] : undefined;
+  if (!name) return { deva: '', roman: '' };
+  if (lang === 'mr') return { deva: `${name.deva}साठी `, roman: `${name.roman}sathi ` };
+  if (lang === 'en') return { deva: name.deva, roman: ` for ${name.roman}` };
+  return { deva: `${name.deva} के लिए `, roman: `${name.roman} ke liye ` };
+}
+
+/** "Diwali tak " / "दिवाळीपर्यंत " / " by Diwali", or by a date. */
+function goalBy(state: DialogState, label: string | undefined, due: string | undefined, lang: ReplyLang): Bilingual {
+  const named = label ? FESTIVAL_NAME[label]?.[lang] : undefined;
+  const when = named ?? (due ? dueVar(state, due) : undefined);
+  if (!when) return { deva: '', roman: '' };
+  if (lang === 'mr') return { deva: `${when.deva}पर्यंत `, roman: `${when.roman}paryant ` };
+  if (lang === 'en') return { deva: when.deva, roman: ` by ${when.roman}` };
+  return { deva: `${when.deva} तक `, roman: `${when.roman} tak ` };
+}
+
+/** "Diwali tak 5000 bachane hain": a new goal (it replaces the last one), with how much a day that means. */
+function goalSet(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const lang = replyLang(state.lang);
+  const amount = p.fields.amount;
+  if (!amount || amount <= 0) return reply(state, [say(state, 'goalHow')]);
+  const entry: Entry = {
+    id: `g_${stamp(now)}`,
+    workerId: state.worker?.id ?? '',
+    contractorId: '',
+    kind: 'goal',
+    date: state.today,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+    amount,
+    ...(p.fields.dueDate ? { dueDate: p.fields.dueDate } : {}),
+    ...(p.fields.label ? { label: p.fields.label } : {}),
+  };
+  const s: DialogState = { ...ok(state), entries: [...state.entries, entry] };
+  const g = goalProgress(s.entries, s.today);
+  const out: Effect[] = [say(s, 'goalSet', { target: goalBy(s, entry.label, entry.dueDate, lang), amount: formatINR(amount) })];
+  if (g?.reached) out.push(say(s, 'goalReached', { forWhat: goalFor(g, lang), goal: formatINR(g.goal.amount) }));
+  else if (g?.perDay && g.daysLeft) out.push(say(s, 'goalPace', { days: countWord(g.daysLeft, lang), perDay: formatINR(g.perDay) }));
+  out.push(say(s, 'goalTip'));
+  return { state: s, effects: [{ type: 'saveEntry', entry }, ...out, LISTEN] };
+}
+
+/** "aaj 200 bachaye" / "gullak se 500 nikale": the gullak, saved at once (undo with "hatao"). */
+function saveMoney(state: DialogState, p: ParseResult, text: string, now: string): Step {
+  const lang = replyLang(state.lang);
+  const amount = p.fields.amount;
+  if (!amount || amount <= 0) return reply(state, [say(state, 'goalHow')]);
+  const before = Math.max(0, savedTotal(state.entries));
+  const out = !!p.fields.withdraw;
+  if (out && amount > before) return reply(state, [say(state, 'savingTooMuch', { saved: formatINR(before) })]);
+  const entry: Entry = {
+    id: `s_${stamp(now)}`,
+    workerId: state.worker?.id ?? '',
+    contractorId: '',
+    kind: 'saving',
+    date: state.today,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+    amount,
+    ...(out ? { withdraw: true } : {}),
+  };
+  const s: DialogState = { ...ok(state), entries: [...state.entries, entry] };
+  const saved = formatINR(Math.max(0, savedTotal(s.entries)));
+  const said: Effect[] = [say(s, out ? 'withdrawn' : 'savedMoney', { amount: formatINR(amount), saved })];
+  const g = goalProgress(s.entries, s.today);
+  if (g && !out) said.push(g.reached ? say(s, 'goalReached', { forWhat: goalFor(g, lang), goal: formatINR(g.goal.amount) }) : say(s, 'goalLeft', { forWhat: goalFor(g, lang), left: formatINR(g.left) }));
+  return { state: s, effects: [{ type: 'saveEntry', entry }, ...said, LISTEN] };
+}
+
+/** "Gullak mein kitna hai?" */
+function goalStatus(state: DialogState): Step {
+  const lang = replyLang(state.lang);
+  const saved = Math.max(0, savedTotal(state.entries));
+  const g = goalProgress(state.entries, state.today);
+  if (!g && saved === 0) return reply(state, [say(state, 'goalNone')]);
+  const out: Effect[] = [say(state, 'goalStatus', { saved: formatINR(saved) })];
+  if (g?.reached) out.push(say(state, 'goalReached', { forWhat: goalFor(g, lang), goal: formatINR(g.goal.amount) }));
+  else if (g) {
+    out.push(say(state, 'goalLeft', { forWhat: goalFor(g, lang), left: formatINR(g.left) }));
+    if (g.perDay && g.daysLeft) out.push(say(state, 'goalPace', { days: countWord(g.daysLeft, lang), perDay: formatINR(g.perDay) }));
+  }
+  return reply(state, out);
 }
 
 /** "5 Dec" → "5 Dec ko" / "5 डिसेंबरला" / "on 5 Dec"; "kal", "aaj" stay as they are. */
@@ -2031,6 +2136,14 @@ function save(state: DialogState, d: Draft, now: string): Step {
   if (min && !state.minWageWarned && d.kind === 'work' && !d.half && d.agreed !== undefined && d.agreed > 0 && d.agreed < min) {
     effects.push(say(next, 'belowMinWage', { min: formatINR(min), gap: formatINR(min - d.agreed) }));
     next.minWageWarned = true;
+  }
+
+  // Money just came in: once per call, and not on a day something was already put aside, mention the gullak.
+  const got = saved.reduce((x, e) => x + e.paid, 0);
+  const g = got > 0 && !state.goalNudged && !savedOn(entries, state.today) ? goalProgress(entries, state.today) : undefined;
+  if (g && !g.reached) {
+    effects.push(say(next, 'goalNudge', { forWhat: goalFor(g, replyLang(state.lang)), left: formatINR(g.left) }));
+    next.goalNudged = true;
   }
 
   if (state.queuedDrafts.length) {

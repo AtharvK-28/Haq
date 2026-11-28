@@ -115,6 +115,8 @@ const SCENES: Scene[] = [
     actions: [
       { kind: 'say', as: 'raju', text: 'Marathi mein bolo' },
       { kind: 'say', as: 'raju', text: 'chai break' },
+      { kind: 'say', as: 'raju', text: 'Diwali tak 5000 bachane hain' },
+      { kind: 'say', as: 'raju', text: 'aaj 200 bachaye' },
       { kind: 'say', as: 'raju', text: 'mera saal' },
       { kind: 'say', as: 'raju', text: 'kya kya kar sakte ho?' },
     ],

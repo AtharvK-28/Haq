@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
-import { AlertTriangle, BadgeCheck, Gavel, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Gavel, PiggyBank, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
@@ -15,6 +15,8 @@ import { BrickWall } from '@/components/BrickWall';
 import { HisaabCard } from '@/components/HisaabCard';
 import { MonthCalendar, type DayLine } from '@/components/MonthCalendar';
 import { CashStack } from '@/components/CashStack';
+import { GoalCard } from '@/components/GoalCard';
+import { goalProgress, savedTotal } from '@/lib/savings';
 import { buildMonths } from '@/lib/calendar';
 import { unpaidByDay } from '@/lib/hotspots';
 import { verifyChain } from '@/lib/chain';
@@ -54,6 +56,8 @@ const KIND_LOOK: Partial<Record<Entry['kind'], Look>> = {
   nowork: { icon: Ban, tone: 'bg-surface-2 text-muted' },
   agreement: { icon: Handshake, tone: 'bg-info-soft text-info' },
   complaint: { icon: Gavel, tone: 'bg-info-soft text-info' },
+  goal: { icon: PiggyBank, tone: 'bg-success-soft text-success' },
+  saving: { icon: PiggyBank, tone: 'bg-success-soft text-success' },
 };
 
 export default async function DiaryPage({ searchParams }: { searchParams: { phone?: string; lang?: string; all?: string } }) {
@@ -214,6 +218,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       </Link>
 
       <BrickWall bricks={bricks} lang={lang} />
+      <GoalCard progress={goalProgress(s.entries, today)} saved={savedTotal(s.entries)} lang={lang} />
       <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code, url: verifyUrlFor(code) }} lang={lang} />
 
       {s.drafts.length > 0 && (

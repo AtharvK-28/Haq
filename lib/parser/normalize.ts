@@ -15,7 +15,7 @@ export type Keyword =
   | 'PROMISE' | 'WEEKDAY' | 'TOMORROW' | 'NEXT' | 'TAREEKH' | 'ADVANCE' | 'DEDUCT' | 'INJURY'
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
-  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED';
+  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -181,6 +181,11 @@ kw('SMS', 'sms एसएमएस मैसेज मेसेज message msg �
 // "Pakki baat": the wage agreed at hiring
 kw('PAKKI', 'पक्की पक्का पक्कं pakki pakka pakkam deal agreement करार karar');
 // A complaint's story: the hearing ("sunwai"), and the end of it
+// The gullak: a goal ("bachane hain"), money put aside ("bachaye"), taken out ("nikale")
+kw('GOAL', 'बचाना बचाने bachana bachane bachaana bachaane वाचवायचे वाचवायचेत साठवायचे vachvayche sathvayche goal target लक्ष्य lakshya lakshy');
+kw('SAVED', 'बचाए बचाये बचाया bachaye bachaya bachaaye bachaaya वाचवले साठवले vachavle vachvle sathavle saved');
+kw('GULLAK', 'गुल्लक gullak gulak गल्ला गल्ल्यात galla बचत बचतीत बचतीतून bachat savings saving piggy');
+kw('WITHDRAW', 'निकाले निकाला निकाली nikale nikala nikaale काढले kadhle withdrew withdraw');
 kw('COMPLAINT', 'तक्रारीचं तक्रारीचे तक्रारीचा तक्रारीची तक्रारीबद्दल takrarich takraricha takrariche');
 kw('HEARING', 'सुनवाई सुनवायी सुनावणी sunwai sunvai sunwaai sunavni sunavani hearing peshi पेशी');
 kw('CLOSED', 'फ़ैसला फैसला faisla faisala निकाल nikal nikaal ख़त्म खत्म khatam khatm settled resolved closed won जीत jeet jeete jinkla जिंकलो');

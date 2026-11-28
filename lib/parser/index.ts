@@ -11,6 +11,7 @@ import { hasKw, isKw } from './normalize';
 import type { Lang } from '../types';
 import { matchContractor } from './fuzzy';
 import { selfIntro } from './person';
+import { festivalSaid, nextFestivalDate } from '../festivals';
 
 export { normalize } from './normalize';
 export { wordsToNumber, readNumber } from './numbers';
@@ -118,6 +119,22 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
   if (ctx.expect === 'amount') {
     const amount = firstNumber();
     if (amount !== undefined) fields.amount = amount;
+  }
+  // The gullak: how much, by when, for which festival.
+  if (intent === 'GOAL_SET' || intent === 'SAVE') {
+    // "31 December tak 3000": the day of the month is not the amount.
+    let dateNums = new Set<number>();
+    if (intent === 'GOAL_SET') {
+      const fest = tokens.map((t) => (t.kind === 'num' ? undefined : festivalSaid(t.raw))).find(Boolean);
+      if (fest) fields.label = fest;
+      const byDate = fest ? undefined : extractDueDate(tokens, ctx.today);
+      if (byDate) dateNums = byDate.used;
+      const due = fest ? nextFestivalDate(fest, ctx.today) : byDate?.date;
+      if (due && due > ctx.today) fields.dueDate = due;
+    }
+    const n = firstNumber(dateNums);
+    if (n !== undefined) fields.amount = n;
+    if (intent === 'SAVE' && hasKw(tokens, 'WITHDRAW')) fields.withdraw = true;
   }
   // A complaint handed in, a hearing date, or its end: whose, where, when.
   if (intent === 'COMPLAINT_FILED' || intent === 'COMPLAINT_HEARING' || intent === 'COMPLAINT_CLOSED' || intent === 'COMPLAINT_STATUS') {

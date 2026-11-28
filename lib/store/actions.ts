@@ -11,7 +11,7 @@ import { corroborationFor } from '../corroborate';
 import { findCoworker } from '../witness';
 
 // 'photo' entries are only made by /api/photo, which hashes the picture itself.
-const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'agreement', 'complaint', 'void'];
+const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'agreement', 'complaint', 'goal', 'saving', 'void'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function validAmount(n: unknown): n is number {
@@ -28,6 +28,8 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
     if (entry[k] !== undefined && !validAmount(entry[k])) return `${k} must be a whole number`;
   }
   if (!DATE.test(entry.date) || (entry.dueDate !== undefined && !DATE.test(entry.dueDate))) return 'dates must be YYYY-MM-DD';
+  if ((entry.kind === 'goal' || entry.kind === 'saving') && !(entry.amount && entry.amount > 0)) return 'a goal or saving needs an amount';
+  if (entry.label !== undefined && !/^[a-z]{2,20}$/.test(entry.label)) return 'label must be a short word';
   if (entry.stage !== undefined && !['filed', 'hearing', 'closed'].includes(entry.stage)) return 'unknown complaint stage';
   if (entry.office !== undefined && !['labour', 'union', 'police', 'helpline'].includes(entry.office)) return 'unknown office';
   if (entry.bankRef !== undefined && !/^[A-Za-z0-9]{6,40}$/.test(entry.bankRef)) return 'bankRef must be 6–40 letters or digits';
@@ -35,6 +37,9 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
 }
 
 export type Saved = Entry & { corroborations?: number };
+
+/** Notes about the worker's own day or money, not about any contractor. */
+const OWN_KINDS = new Set<EntryKind>(['nowork', 'goal', 'saving']);
 
 /**
  * Seal a voice-confirmed entry into the worker's chain (and add the new contractor it introduces).
@@ -48,16 +53,16 @@ export function saveEntry(db: DB, worker: Worker, entry: Entry, contractor?: Con
     entry.paid = 0;
   }
   const chain = db.entries.filter((e) => e.workerId === worker.id);
-  let needsContractor = entry.kind !== 'nowork';
+  let needsContractor = !OWN_KINDS.has(entry.kind);
   if (entry.kind === 'void') {
     const target = chain.find((e) => e.id === entry.voids);
     if (!target || target.kind === 'void') return 'nothing to undo';
     if (voidedIds(chain).has(target.id)) return 'already undone';
-    needsContractor = target.kind !== 'nowork';
+    needsContractor = !OWN_KINDS.has(target.kind);
     entry.contractorId = target.contractorId;
   }
   if (entry.kind === 'broken' && !chain.some((e) => e.id === entry.promiseId && e.kind === 'promise')) return 'unknown promise';
-  if (entry.kind === 'nowork') entry.contractorId = '';
+  if (OWN_KINDS.has(entry.kind)) entry.contractorId = '';
 
   if (contractor && contractor.workerId === worker.id && !db.contractors.some((x) => x.id === contractor.id)) {
     db.contractors.push({ id: contractor.id, workerId: contractor.workerId, name: contractor.name, aliases: contractor.aliases ?? [], defaultSite: contractor.defaultSite });

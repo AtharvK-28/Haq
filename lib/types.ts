@@ -114,7 +114,7 @@ export interface Contractor {
  * - photo: a picture of the site or register for the entry named in `ref` (its SHA-256 is sealed)
  * - void: append-only undo of the entry named in `voids`
  */
-export type EntryKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'broken' | 'nowork' | 'photo' | 'agreement' | 'complaint' | 'void';
+export type EntryKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'broken' | 'nowork' | 'photo' | 'agreement' | 'complaint' | 'goal' | 'saving' | 'void';
 /** Where a complaint was handed in. */
 export type ComplaintOffice = 'labour' | 'union' | 'police' | 'helpline';
 /** A complaint's story: handed in, a hearing date, closed. */
@@ -154,6 +154,10 @@ export interface Entry {
   stage?: ComplaintStage;
   /** complaint: where it was handed in. */
   office?: ComplaintOffice;
+  /** goal: the festival it is for ("diwali"). */
+  label?: string;
+  /** saving: money taken out instead of put in. */
+  withdraw?: boolean;
   /** promise / deduction: the amount promised or cut. */
   amount?: number;
   /** promise / broken: the day the contractor said they would pay. */
@@ -233,6 +237,12 @@ export type Intent =
   | 'COMPLAINT_CLOSED'
   /** "shikayat ka kya hua?" */
   | 'COMPLAINT_STATUS'
+  /** "Diwali tak 5000 bachane hain" */
+  | 'GOAL_SET'
+  /** "aaj 200 bachaye" / "gullak se 500 nikale" */
+  | 'SAVE'
+  /** "gullak mein kitna hai?" */
+  | 'GOAL_STATUS'
   | 'ASK_PAYDAY'
   | 'UNKNOWN';
 
@@ -255,6 +265,10 @@ export interface ParseFields {
   introStrong?: boolean;
   /** COMPLAINT_FILED: where it was handed in. */
   office?: ComplaintOffice;
+  /** GOAL_SET: the festival it is for. */
+  label?: string;
+  /** SAVE: money taken out of the gullak. */
+  withdraw?: boolean;
   date?: string;
   contractor?: string;
   site?: string;

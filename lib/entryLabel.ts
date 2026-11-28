@@ -41,6 +41,8 @@ export function kindLabel(e: Entry, lang: Lang): string {
     case 'nowork': return t(lang, 'काम नहीं मिला', 'काम मिळालं नाही', 'No work');
     case 'photo': return t(lang, 'फ़ोटो सबूत', 'फोटो पुरावा', 'Photo proof');
     case 'agreement': return t(lang, 'पक्की बात', 'पक्की बोलणी', 'Agreement at hiring');
+    case 'goal': return t(lang, 'बचत का लक्ष्य', 'बचतीचं लक्ष्य', 'Savings goal');
+    case 'saving': return e.withdraw ? t(lang, 'गुल्लक से निकाले', 'बचतीतून काढले', 'Taken out of savings') : t(lang, 'गुल्लक में डाले', 'बचतीत टाकले', 'Put into savings');
     case 'complaint':
       if (e.stage === 'hearing') return t(lang, 'सुनवाई की तारीख', 'सुनावणीची तारीख', 'Hearing date');
       if (e.stage === 'closed') return t(lang, 'शिकायत बंद', 'तक्रार बंद', 'Complaint closed');
@@ -65,6 +67,10 @@ export function noteDetail(e: Entry, lang: Lang): string {
       const days = e.plannedDays ? t(lang, `${e.plannedDays} दिन`, `${e.plannedDays} दिवस`, `${e.plannedDays} days`) : '';
       return [rate, days, e.site].filter(Boolean).join(' · ');
     }
+    case 'goal':
+      return [amount, e.dueDate ? by(e.dueDate) : ''].filter(Boolean).join(' · ');
+    case 'saving':
+      return amount;
     case 'complaint': {
       const office = e.office ? OFFICE[e.office][lang === 'mr' ? 1 : lang === 'en' ? 2 : 0] : '';
       const hearing = e.dueDate ? t(lang, `सुनवाई ${shortDate(e.dueDate)}`, `सुनावणी ${shortDate(e.dueDate)}`, `hearing ${shortDate(e.dueDate)}`) : '';
