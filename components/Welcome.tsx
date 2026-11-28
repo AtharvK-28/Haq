@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { TapToHear } from '@/components/TapToHear';
+import { totalLine } from '@/lib/speakLines';
 import { AlertTriangle, CheckCircle2, Clock, Lock, RefreshCw, Sparkles, UserPlus, Users } from 'lucide-react';
 import { todayEntries } from '@/lib/todayLine';
 import { WhoBadge } from '@/components/WhoBadge';
@@ -104,9 +106,14 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
               ) : (
                 <>
                   <p className="mt-6 text-label uppercase opacity-80">{t.owed}</p>
-                  <p className="tabular text-[52px] font-extrabold leading-[1.02] tracking-tight md:text-[60px]">
-                    {session.balances.total > 0 ? formatINR(session.balances.total) : '₹0'}
-                  </p>
+                  <TapToHear
+                    lang={lang}
+                    text={totalLine(lang, session.balances.total, owing.map((b) => ({ c: session.contractors.find((x) => x.id === b.id), amount: b.balance })))}
+                  >
+                    <span className="tabular text-[52px] font-extrabold leading-[1.02] tracking-tight md:text-[60px]">
+                      {session.balances.total > 0 ? formatINR(session.balances.total) : '₹0'}
+                    </span>
+                  </TapToHear>
                   {owing.length === 0 && <p className="mt-1 text-body opacity-90">{t.none}</p>}
                   {owing.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2 sm:hidden">

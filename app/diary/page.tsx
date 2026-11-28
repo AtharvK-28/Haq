@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { TapToHear } from '@/components/TapToHear';
+import { totalLine } from '@/lib/speakLines';
 import { WhoBadge } from '@/components/WhoBadge';
 import { whoName } from '@/lib/who';
 import { displayPhone } from '@/lib/phone';
@@ -134,7 +136,12 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       <section className="brick-on-primary rise rise-1 grid gap-4 rounded-xl p-5 text-on-primary shadow-lift sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
           <p className="text-label uppercase opacity-80">{t3(lang, 'कुल बाकी', 'एकूण बाकी', 'Total owed to you')}</p>
-          <p className="tabular text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatINR(s.balances.total)}</p>
+          <TapToHear
+            lang={lang}
+            text={totalLine(lang, s.balances.total, s.balances.byContractor.filter((b) => b.balance > 0).map((b) => ({ c: names.get(b.id), amount: b.balance })))}
+          >
+            <span className="tabular text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatINR(s.balances.total)}</span>
+          </TapToHear>
         </div>
         <dl className="flex gap-6 text-body">
           <div>
