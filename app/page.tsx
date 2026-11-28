@@ -13,6 +13,8 @@ import { MicButton } from '@/components/MicButton';
 import { Waveform } from '@/components/Waveform';
 import { DemoInput } from '@/components/DemoInput';
 import { Welcome } from '@/components/Welcome';
+import { SavedToast } from '@/components/SavedToast';
+import { entryLine } from '@/lib/speakLines';
 import type { SessionData } from '@/lib/store/queries';
 import type { Lang } from '@/lib/types';
 
@@ -154,6 +156,14 @@ export default function CallScreen() {
     return () => clearTimeout(t);
   }, [call.savedFlash]);
 
+  // What was just saved, for the "लिख लिया" banner: the newest entry in the call.
+  const lastSaved = call.savedFlash ? [...call.dialog.entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1) : undefined;
+  const savedSpoken = lastSaved && lastSaved.kind !== 'void' ? entryLine(lastSaved, call.dialog.contractors.find((c) => c.id === lastSaved.contractorId), lang, call.dialog.today) : null;
+  // A removal is not a "लिख लिया"; nor is a note with nothing to show.
+  const savedLine = savedSpoken && (savedSpoken.deva || savedSpoken.roman) ? savedSpoken : null;
+  const undoWord = lang === 'en' ? 'remove it' : lang === 'mr' ? 'काढून टाका' : 'hatao';
+  const toast = <SavedToast signal={call.savedFlash} line={savedLine} lang={lang} onUndo={() => call.sendText(undoWord)} />;
+
   // Space = mic (unless typing or on a control).
   const { toggleMic } = call;
   useEffect(() => {
@@ -272,6 +282,7 @@ export default function CallScreen() {
               <Waveform active={call.micState === 'listening'} levels={call.levels} />
               <p className="text-caption text-muted">{HINT[lang]}</p>
             </div>
+            {toast}
             <DraftCard dialog={call.dialog} savedFlash={flash} onAnswer={call.pressButton} />
             {sms}
             {demo}
@@ -283,6 +294,7 @@ export default function CallScreen() {
       {/* Mobile: a floating mic over a soft fade, in the thumb zone above the tab bar. No slab. */}
       {!desktop && (
       <div className="no-print pointer-events-none sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-dock lg:hidden">
+        <div className="mx-auto w-full max-w-call px-4 pb-2">{toast}</div>
         {(demoOpen || smsOpen) && (
           <div className="pointer-events-auto mx-auto flex w-full max-w-call flex-col gap-2 px-4 pb-2">
             {sms}

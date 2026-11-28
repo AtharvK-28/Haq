@@ -266,6 +266,11 @@ p {
   }
 }
 
+@keyframes mh-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 @page {
   size: A4;
   margin: 12mm;
