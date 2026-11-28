@@ -15,6 +15,14 @@ export function shortDate(iso: string): string {
   return `${d} ${MONTHS[m - 1]}`;
 }
 
+/** Where a complaint was handed in: Hindi, Marathi, English. */
+export const OFFICE: Record<NonNullable<Entry['office']>, [string, string, string]> = {
+  labour: ['लेबर ऑफ़िस', 'कामगार कार्यालय', 'labour office'],
+  union: ['यूनियन', 'युनियन', 'union'],
+  police: ['पुलिस', 'पोलीस', 'police'],
+  helpline: ['हेल्पलाइन', 'हेल्पलाइन', 'helpline'],
+};
+
 /** Work and payments move money; everything else is a note sealed into the record. */
 export function isMoney(e: Entry): boolean {
   return e.kind === 'work' || e.kind === 'payment';
@@ -33,6 +41,10 @@ export function kindLabel(e: Entry, lang: Lang): string {
     case 'nowork': return t(lang, 'काम नहीं मिला', 'काम मिळालं नाही', 'No work');
     case 'photo': return t(lang, 'फ़ोटो सबूत', 'फोटो पुरावा', 'Photo proof');
     case 'agreement': return t(lang, 'पक्की बात', 'पक्की बोलणी', 'Agreement at hiring');
+    case 'complaint':
+      if (e.stage === 'hearing') return t(lang, 'सुनवाई की तारीख', 'सुनावणीची तारीख', 'Hearing date');
+      if (e.stage === 'closed') return t(lang, 'शिकायत बंद', 'तक्रार बंद', 'Complaint closed');
+      return t(lang, 'शिकायत दी', 'तक्रार दिली', 'Complaint filed');
     case 'void': return t(lang, 'हटाई गई', 'काढली', 'Undone');
     default: return e.site ?? t(lang, 'काम', 'काम', 'Work');
   }
@@ -52,6 +64,11 @@ export function noteDetail(e: Entry, lang: Lang): string {
       const rate = e.rate ? t(lang, `रोज़ ${formatINR(e.rate)}`, `रोज ${formatINR(e.rate)}`, `${formatINR(e.rate)}/day`) : '';
       const days = e.plannedDays ? t(lang, `${e.plannedDays} दिन`, `${e.plannedDays} दिवस`, `${e.plannedDays} days`) : '';
       return [rate, days, e.site].filter(Boolean).join(' · ');
+    }
+    case 'complaint': {
+      const office = e.office ? OFFICE[e.office][lang === 'mr' ? 1 : lang === 'en' ? 2 : 0] : '';
+      const hearing = e.dueDate ? t(lang, `सुनवाई ${shortDate(e.dueDate)}`, `सुनावणी ${shortDate(e.dueDate)}`, `hearing ${shortDate(e.dueDate)}`) : '';
+      return [office, hearing].filter(Boolean).join(' · ');
     }
     case 'photo':
       return e.photoHash ? `SHA-256 ${e.photoHash.slice(0, 12)}…` : '';

@@ -119,6 +119,21 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     const amount = firstNumber();
     if (amount !== undefined) fields.amount = amount;
   }
+  // A complaint handed in, a hearing date, or its end: whose, where, when.
+  if (intent === 'COMPLAINT_FILED' || intent === 'COMPLAINT_HEARING' || intent === 'COMPLAINT_CLOSED' || intent === 'COMPLAINT_STATUS') {
+    resolveContractor(false);
+    // A date is a hearing only when "sunwai" is said; otherwise "kal shikayat di" is yesterday.
+    const hearing = intent === 'COMPLAINT_HEARING' || (intent === 'COMPLAINT_FILED' && hasKw(tokens, 'HEARING'));
+    const due = hearing ? extractDueDate(tokens, ctx.today) : { date: undefined };
+    if (due.date) fields.dueDate = due.date;
+    if (!hearing && dateWasSaid(tokens)) fields.date = extractDate(tokens, ctx.today);
+    const w = tokens.flatMap((t) => (t.kind === 'word' ? [t.raw] : []));
+    const any = (list: string[]) => w.some((x) => list.includes(x));
+    if (any(['labour', 'labor', 'लेबर', 'श्रम', 'shram', 'कामगार', 'kamgar', 'आयुक्त', 'commissioner'])) fields.office = 'labour';
+    else if (any(['union', 'यूनियन', 'युनियन', 'sangathan', 'संगठन', 'संघटना', 'sanghatana'])) fields.office = 'union';
+    else if (any(['police', 'पुलिस', 'पोलीस', 'thana', 'थाना', 'thane', 'ठाणे', 'chowki', 'चौकी'])) fields.office = 'police';
+    else if (any(['helpline', 'हेल्पलाइन', '1800'])) fields.office = 'helpline';
+  }
   if (intent === 'RECONCILE') {
     resolveContractor(false);
     const n = firstNumber();

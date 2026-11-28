@@ -44,10 +44,42 @@ function weekdayOf(iso: string): number {
  * When a contractor said they'd pay: "shanivar ko", "kal tak", "parson", "agle hafte",
  * "15 tareekh ko". Returns the date and the index of any number used as a day of month.
  */
+const MONTH_NAMES: string[][] = [
+  ['jan', 'january', 'जनवरी', 'जानेवारी', 'janvari', 'janwari'],
+  ['feb', 'february', 'फ़रवरी', 'फरवरी', 'फेब्रुवारी', 'farvari', 'pharvari'],
+  ['march', 'मार्च'],
+  ['apr', 'april', 'अप्रैल', 'एप्रिल', 'aprail'],
+  ['may', 'मई', 'मे'],
+  ['jun', 'june', 'जून'],
+  ['jul', 'july', 'जुलाई', 'जुलै', 'julai'],
+  ['aug', 'august', 'अगस्त', 'ऑगस्ट', 'agast'],
+  ['sep', 'sept', 'september', 'सितंबर', 'सितम्बर', 'सप्टेंबर', 'sitambar'],
+  ['oct', 'october', 'अक्टूबर', 'ऑक्टोबर', 'aktubar'],
+  ['nov', 'november', 'नवंबर', 'नवम्बर', 'नोव्हेंबर', 'navambar'],
+  ['dec', 'december', 'दिसंबर', 'दिसम्बर', 'डिसेंबर', 'disambar'],
+];
+
+/** "5 December": the next such date (this year, or next year if it has passed). */
+function monthDate(day: number, monthWord: string, today: string): string | undefined {
+  const word = monthWord.toLowerCase().replace(/(ला|la)$/, ''); // Marathi "डिसेंबरला"
+  const m = MONTH_NAMES.findIndex((names) => names.includes(word));
+  if (m < 0 || day < 1 || day > 31) return undefined;
+  const y = Number(today.slice(0, 4));
+  const iso = (yy: number) => new Date(Date.UTC(yy, m, day)).toISOString().slice(0, 10);
+  return iso(y) >= today ? iso(y) : iso(y + 1);
+}
+
 export function extractDueDate(tokens: Token[], today: string): { date?: string; used: Set<number> } {
   const used = new Set<number>();
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
+    if (t.kind === 'num' && tokens[i + 1] && tokens[i + 1].kind !== 'num') {
+      const date = monthDate(t.value, tokens[i + 1].raw, today);
+      if (date) {
+        used.add(i);
+        return { date, used };
+      }
+    }
     if (isKw(t, 'WEEKDAY')) {
       const want = WEEKDAYS.find(([, names]) => names.includes(t.raw))?.[0];
       if (want === undefined) continue;

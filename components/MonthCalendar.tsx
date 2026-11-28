@@ -137,7 +137,7 @@ export function MonthCalendar({ months, lines, today, lang }: { months: CalMonth
                   disabled={future}
                   onClick={() => setPicked(picked === d.date ? null : d.date)}
                   aria-pressed={picked === d.date}
-                  aria-label={`${longDate(d.date, lang)}: ${stateWord(d, lang, inr)}${d.due ? `, ${t(lang, 'वादे का दिन', 'वचनाचा दिवस', 'promise due')}` : ''}`}
+                  aria-label={`${longDate(d.date, lang)}: ${stateWord(d, lang, inr)}${d.due ? `, ${t(lang, 'वादा / सुनवाई', 'वचन / सुनावणी', 'promise or hearing due')}` : ''}`}
                   className={`press relative flex aspect-square min-h-11 items-center justify-center rounded-md text-body font-semibold tabular transition-transform duration-200 ease-std ${CELL[d.state]} ${
                     isToday ? 'outline outline-2 outline-offset-2 outline-accent' : ''
                   } ${picked === d.date ? 'scale-110 shadow-lift' : ''} ${future ? 'opacity-30' : ''}`}
@@ -165,7 +165,7 @@ export function MonthCalendar({ months, lines, today, lang }: { months: CalMonth
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-info" aria-hidden />
-              {t(lang, 'वादे का दिन', 'वचनाचा दिवस', 'promise due')}
+              {t(lang, 'वादा / सुनवाई', 'वचन / सुनावणी', 'promise or hearing due')}
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-warning" aria-hidden />

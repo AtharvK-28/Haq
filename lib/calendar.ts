@@ -29,7 +29,8 @@ export interface CalMonth {
   owed: number;
 }
 
-const NOTE_KINDS = new Set<Entry['kind']>(['incident', 'deduction', 'broken', 'agreement']);
+const NOTE_KINDS = new Set<Entry['kind']>(['incident', 'deduction', 'broken', 'agreement', 'complaint']);
+const DUE_KINDS = new Set<Entry['kind']>(['promise', 'complaint']);
 
 function daysIn(month: string): number {
   const [y, m] = month.split('-').map(Number);
@@ -49,7 +50,7 @@ export function buildMonth(entries: Entry[], month: string): CalMonth {
   for (let d = 1; d <= daysIn(month); d++) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const on = live.filter((e) => e.date === date);
-    const due = live.filter((e) => e.kind === 'promise' && e.dueDate === date && e.date !== date);
+    const due = live.filter((e) => DUE_KINDS.has(e.kind) && e.dueDate === date && e.date !== date);
     const work = on.filter((e) => e.kind === 'work');
     const owed = work.reduce((s, e) => s + (left.get(e.id) ?? 0), 0);
     const state: DayState = work.length ? (owed > 0 ? 'unpaid' : 'paid') : on.some((e) => e.kind === 'nowork') ? 'nowork' : 'none';
@@ -57,7 +58,7 @@ export function buildMonth(entries: Entry[], month: string): CalMonth {
       date,
       state,
       owed,
-      due: due.length > 0 || on.some((e) => e.kind === 'promise' && e.dueDate === date),
+      due: due.length > 0 || on.some((e) => DUE_KINDS.has(e.kind) && e.dueDate === date),
       note: on.some((e) => NOTE_KINDS.has(e.kind)),
       ids: [...on, ...due].map((e) => e.id),
     });

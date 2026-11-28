@@ -3,6 +3,25 @@
 import type { Intent, ParseContext } from '../types';
 import { hasKw, isKw, type Keyword, type Token } from './normalize';
 
+const raw = (tokens: Token[]) => tokens.flatMap((t) => (t.kind === 'num' ? [] : [t.raw.toLowerCase()]));
+
+/** "shikayat de di / kar di / jama ki", "तक्रार दिली / केली", "filed the complaint": handed in (past). */
+function filedPhrase(tokens: Token[]): boolean {
+  const w = raw(tokens);
+  if (w.some((x) => ['jama', 'जमा', 'filed', 'submitted', 'lodged', 'gave', 'दाखल', 'dakhal', 'दिली', 'dili', 'केली', 'keli', 'नोंदवली', 'nondavli'].includes(x))) return true;
+  for (let i = 0; i < w.length - 1; i++) {
+    if (['de', 'दे', 'kar', 'कर'].includes(w[i]) && ['di', 'दी', 'diya', 'दिया', 'dee', 'dii'].includes(w[i + 1])) return true;
+  }
+  return w.includes('kardi') || w.includes('dedi');
+}
+
+/** "kya hua", "काय झालं", "what happened", "status". */
+function statusPhrase(tokens: Token[]): boolean {
+  const w = raw(tokens);
+  const pair = (a: string[], b: string[]) => w.some((x) => a.includes(x)) && w.some((x) => b.includes(x));
+  return pair(['kya', 'क्या'], ['hua', 'हुआ', 'hui', 'हुई']) || pair(['काय', 'kay', 'kaay'], ['झालं', 'झाले', 'झाला', 'jhala', 'zala', 'jhale']) || (w.includes('what') && w.includes('happened')) || w.includes('status');
+}
+
 /** Index of a NO token that sits between two comparable things (650 nahi 600). */
 export function correctionPivot(tokens: Token[]): number {
   for (let i = 1; i < tokens.length - 1; i++) {
@@ -77,6 +96,15 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
 
   // "kaun si yojana milegi?" / "welfare board ki yojana"
   if (has('YOJANA') && nums === 0) return 'SCHEMES';
+
+  // A complaint after it is handed in: closed, asked about, filed, or a hearing date
+  const aboutComplaint = has('COMPLAINT') || has('HEARING');
+  // "band" stays the OFF word ("union share band karo"); with a complaint it means closed.
+  if (aboutComplaint && (has('CLOSED') || has('OFF')) && !has('PIN') && !has('SHARE')) return 'COMPLAINT_CLOSED';
+  if (aboutComplaint && (statusPhrase(tokens) || (has('KAB') && has('HEARING')))) return 'COMPLAINT_STATUS';
+  // "de di" arrives as one "paid" word: with no amount (or with a hearing), it means handed in.
+  if (has('COMPLAINT') && !has('BANAO') && (filedPhrase(tokens) || (has('DIYE') && (nums === 0 || has('HEARING'))))) return 'COMPLAINT_FILED';
+  if (has('HEARING') && !has('BANAO')) return 'COMPLAINT_HEARING';
 
   // "Ramesh bol raha hai sirf 500 baaki hai" / "Ramesh says I'm owed only 500": check his number against the record
   if (has('BAAKI') && has('CLAIM') && nums > 0 && !has('PROMISE') && !has('KITNA')) return 'RECONCILE';

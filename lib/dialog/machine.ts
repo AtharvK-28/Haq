@@ -10,6 +10,7 @@ import { chaiLine } from '../chai';
 import { matchPayer, parseBankSms } from '../sms';
 import { yearReview } from '../year';
 import { reconcile } from '../reconcile';
+import { complaintCases, hearingNudge, openCases, paidSince } from '../complaints';
 import { MAX_HOUSEHOLD, normalizePhone } from '../phone';
 import { nameSimilarity } from '../parser/fuzzy';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
@@ -696,6 +697,9 @@ function entryLine(state: DialogState, group: Entry[]): { key: ReplyKey; vars: R
     case 'nowork': return { key: 'lineNoWork', vars: { date } };
     case 'photo': return { key: 'linePhoto', vars: { date } };
     case 'agreement': return { key: 'lineAgreement', vars: { date, contractor, rate: formatNum(first.rate ?? 0) } };
+    case 'complaint':
+      if (first.stage === 'hearing') return { key: 'lineHearing', vars: { contractor, due: dueVar(state, first.dueDate ?? first.date) } };
+      return { key: first.stage === 'closed' ? 'lineComplaintClosed' : 'lineComplaintFiled', vars: { date, contractor } };
     default: return { key: 'lineWork', vars: { date, contractor, agreed: sum('agreed'), paid: sum('paid') } };
   }
 }
@@ -842,7 +846,18 @@ function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[]
       const c = byId(base, o.contractorId);
       return c ? [say(base, 'nudgeOverdue', { contractor: savedContractorVar(c), total: formatINR(o.balance), days: countWord(o.days, lang) })] : [];
     });
-  const nudges = [...paydayNudges.map((n) => n.effect), ...overdueNudges].slice(0, 2);
+  const hearing = hearingNudge(base.entries, base.today);
+  const hearingC = hearing ? byId(base, hearing.contractorId) : undefined;
+  const hearingSay: Effect[] =
+    hearing && hearingC
+      ? [
+          say(base, hearing.when === 'today' ? 'hearingToday' : hearing.when === 'tomorrow' ? 'hearingTomorrow' : 'hearingPassed', {
+            contractor: savedContractorVar(hearingC),
+            date: onDate(lower(dateVar(base, hearing.date)), lang),
+          }),
+        ]
+      : [];
+  const nudges = [...hearingSay, ...paydayNudges.map((n) => n.effect), ...overdueNudges].slice(0, 2);
   // A festival wish right after the greeting: just a wish.
   const fest = festivalOn(base.today);
   const wish: Effect[] = fest ? [say(base, 'festival', { wish: fest.wish[lang] })] : [];
@@ -1178,6 +1193,14 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return reply(s, askScript(s, p));
     case 'RECONCILE':
       return reconcileReply(s, p);
+    case 'COMPLAINT_FILED':
+      return complaintNote(s, p, text, now, 'filed');
+    case 'COMPLAINT_HEARING':
+      return complaintNote(s, p, text, now, 'hearing');
+    case 'COMPLAINT_CLOSED':
+      return complaintNote(s, p, text, now, 'closed');
+    case 'COMPLAINT_STATUS':
+      return complaintStatus(s, p);
     case 'YEAR_REVIEW': {
       const y = yearReview(s.entries, s.contractors, s.today);
       if (!y.days || !y.top) return reply(s, [say(s, 'yearEmpty')]);
@@ -1434,6 +1457,103 @@ function smsPayment(state: DialogState, text: string): Step {
   // Anything being confirmed now waits its turn; nothing is lost.
   const queued = s.draft ? [s.draft, ...s.queuedDrafts] : s.queuedDrafts;
   return advance({ ...s, draft: d, queuedDrafts: queued, asks: undefined, mode: 'AWAIT_COMMAND' }, pre);
+}
+
+/** "5 Dec" → "5 Dec ko" / "5 डिसेंबरला" / "on 5 Dec"; "kal", "aaj" stay as they are. */
+function onDate(b: Bilingual, lang: ReplyLang): Bilingual {
+  if (!/^\d/.test(b.roman)) return b;
+  if (lang === 'mr') return { deva: `${b.deva}ला`, roman: `${b.roman}la` };
+  if (lang === 'en') return { deva: b.deva, roman: `on ${b.roman}` };
+  return { deva: `${b.deva} को`, roman: `${b.roman} ko` };
+}
+
+/** " labour office mein" / " कामगार कार्यालयात" / " at the labour office" (empty when not said). */
+function whereVar(office: Entry['office'], lang: ReplyLang): Bilingual {
+  if (!office) return { deva: '', roman: '' };
+  const W: Record<NonNullable<Entry['office']>, Record<ReplyLang, Bilingual>> = {
+    labour: { hi: { deva: ' लेबर ऑफ़िस में', roman: ' labour office mein' }, mr: { deva: ' कामगार कार्यालयात', roman: ' kamgar karyalayat' }, en: { deva: ' लेबर ऑफ़िस में', roman: ' at the labour office' } },
+    union: { hi: { deva: ' यूनियन में', roman: ' union mein' }, mr: { deva: ' युनियनकडे', roman: ' unionkade' }, en: { deva: ' यूनियन में', roman: ' with the union' } },
+    police: { hi: { deva: ' पुलिस में', roman: ' police mein' }, mr: { deva: ' पोलिसात', roman: ' polisat' }, en: { deva: ' पुलिस में', roman: ' with the police' } },
+    helpline: { hi: { deva: ' हेल्पलाइन पर', roman: ' helpline par' }, mr: { deva: ' हेल्पलाइनवर', roman: ' helplinevar' }, en: { deva: ' हेल्पलाइन पर', roman: ' to the helpline' } },
+  };
+  return W[office][lang];
+}
+
+/** Whose complaint: the one named, else the open case (for a hearing or a close), else the one owing most. */
+function complaintTarget(state: DialogState, p: ParseResult, preferOpen: boolean): Contractor | undefined | 'unknown' {
+  const asked = resolveAsked(state, p);
+  if (asked) return asked;
+  if (preferOpen) {
+    const open = openCases(state.entries).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn))[0];
+    const c = open ? byId(state, open.contractorId) : undefined;
+    if (c) return c;
+  }
+  return askedOrMostOwed(state, p);
+}
+
+/** "Shikayat de di" / "sunwai 5 tareekh ko hai" / "faisla ho gaya": a note, saved at once (undo with "hatao"). */
+function complaintNote(state: DialogState, p: ParseResult, text: string, now: string, stage: 'filed' | 'hearing' | 'closed'): Step {
+  const lang = replyLang(state.lang);
+  const target = complaintTarget(state, p, stage !== 'filed');
+  if (target === 'unknown') return reply(state, [unknownContractor(state, p)]);
+  if (!target) return reply(state, [say(state, 'complaintWho')]);
+  const due = stage === 'closed' ? undefined : p.fields.dueDate;
+  if (stage === 'hearing' && !due) return reply(state, [say(state, 'hearingWhen')]);
+  const date = stage === 'hearing' ? state.today : p.fields.date && p.fields.date <= state.today ? p.fields.date : state.today;
+  const entry: Entry = {
+    id: `c_${stamp(now)}`,
+    workerId: state.worker?.id ?? '',
+    contractorId: target.id,
+    kind: 'complaint',
+    date,
+    agreed: 0,
+    paid: 0,
+    transcript: text,
+    confirmed: true,
+    createdAt: now,
+    stage,
+    ...(stage === 'filed' && p.fields.office ? { office: p.fields.office } : {}),
+    ...(due ? { dueDate: due } : {}),
+  };
+  const s: DialogState = { ...ok(state), entries: [...state.entries, entry] };
+  const vars: ReplyVars = {
+    contractor: savedContractorVar(target),
+    date: onDate(lower(dateVar(s, date)), lang),
+    where: whereVar(entry.office, lang),
+    ...(due ? { due: onDate(dueVar(s, due), lang) } : {}),
+  };
+  const said: Effect[] = [];
+  if (stage === 'filed') said.push(say(s, due ? 'complaintFiledHearing' : 'complaintFiled', vars));
+  else if (stage === 'hearing') said.push(say(s, 'hearingSaved', vars));
+  else {
+    const owed = balanceFor(s.entries, target.id).balance;
+    said.push(say(s, 'complaintClosed', vars), owed > 0 ? say(s, 'complaintLeftOwed', { total: formatINR(owed) }) : say(s, 'complaintLeftNone'));
+  }
+  return { state: s, effects: [{ type: 'saveEntry', entry }, ...said, LISTEN] };
+}
+
+/** "Shikayat ka kya hua?": when and where it was handed in, the hearing, and what has been paid since. */
+function complaintStatus(state: DialogState, p: ParseResult): Step {
+  const lang = replyLang(state.lang);
+  const asked = resolveAsked(state, p);
+  if (asked === 'unknown') return reply(state, [unknownContractor(state, p)]);
+  const cases = complaintCases(state.entries).sort((a, b) => Number(!!a.closedOn) - Number(!!b.closedOn) || b.updatedOn.localeCompare(a.updatedOn));
+  const c = asked ? cases.find((x) => x.contractorId === asked.id) : cases[0];
+  const who = c ? byId(state, c.contractorId) : undefined;
+  if (!c || !who) return reply(state, [say(state, 'complaintNone')]);
+  const contractor = savedContractorVar(who);
+  const out: Effect[] = [];
+  const from = c.filedOn ?? c.updatedOn;
+  if (c.filedOn) out.push(say(state, 'complaintStory', { contractor, date: onDate(lower(dateVar(state, c.filedOn)), lang), where: whereVar(c.office, lang) }));
+  if (c.closedOn) out.push(say(state, 'complaintClosedOn', { date: onDate(lower(dateVar(state, c.closedOn)), lang) }));
+  else if (!c.hearing) out.push(say(state, 'complaintNoHearing'));
+  else if (c.hearing >= state.today) out.push(say(state, 'complaintNextHearing', { due: onDate(dueVar(state, c.hearing), lang) }));
+  else out.push(say(state, 'complaintLastHearing', { due: onDate(lower(dateVar(state, c.hearing)), lang) }));
+  const owed = balanceFor(state.entries, who.id).balance;
+  const paid = paidSince(state.entries, who.id, from);
+  if (paid > 0) out.push(say(state, 'complaintPaidSince', { amount: formatINR(paid), total: formatINR(Math.max(0, owed)) }));
+  else if (owed > 0) out.push(say(state, 'complaintNothingSince', { total: formatINR(owed) }));
+  return reply(state, out);
 }
 
 /** "Ramesh bol raha hai sirf 500 baaki hai": his number against the sealed record, day by day. */

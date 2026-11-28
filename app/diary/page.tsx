@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
-import { AlertTriangle, BadgeCheck, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Gavel, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
@@ -53,6 +53,7 @@ const KIND_LOOK: Partial<Record<Entry['kind'], Look>> = {
   incident: { icon: Bandage, tone: 'bg-danger-soft text-danger' },
   nowork: { icon: Ban, tone: 'bg-surface-2 text-muted' },
   agreement: { icon: Handshake, tone: 'bg-info-soft text-info' },
+  complaint: { icon: Gavel, tone: 'bg-info-soft text-info' },
 };
 
 export default async function DiaryPage({ searchParams }: { searchParams: { phone?: string; lang?: string; all?: string } }) {

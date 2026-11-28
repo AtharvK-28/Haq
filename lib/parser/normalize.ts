@@ -15,7 +15,7 @@ export type Keyword =
   | 'PROMISE' | 'WEEKDAY' | 'TOMORROW' | 'NEXT' | 'TAREEKH' | 'ADVANCE' | 'DEDUCT' | 'INJURY'
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
-  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM';
+  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -180,6 +180,10 @@ kw('CHAI', 'चाय chai chaay चहा chaha tea haqkibaat');
 kw('SMS', 'sms एसएमएस मैसेज मेसेज message msg संदेश');
 // "Pakki baat": the wage agreed at hiring
 kw('PAKKI', 'पक्की पक्का पक्कं pakki pakka pakkam deal agreement करार karar');
+// A complaint's story: the hearing ("sunwai"), and the end of it
+kw('COMPLAINT', 'तक्रारीचं तक्रारीचे तक्रारीचा तक्रारीची तक्रारीबद्दल takrarich takraricha takrariche');
+kw('HEARING', 'सुनवाई सुनवायी सुनावणी sunwai sunvai sunwaai sunavni sunavani hearing peshi पेशी');
+kw('CLOSED', 'फ़ैसला फैसला faisla faisala निकाल nikal nikaal ख़त्म खत्म khatam khatm settled resolved closed won जीत jeet jeete jinkla जिंकलो');
 // "Ramesh bol raha hai sirf 500 baaki hai": the contractor's own number
 kw('CLAIM', 'कहता कहते कह रहा keh kehta kehte kahta bolta bolte bol rahe raha says said claims सिर्फ़ सिर्फ sirf only म्हणतो म्हणतात म्हणाला mhanto mhanala फक्त fakt fakta');
 // A head count: "paanch log", "पाच जण", "five people"

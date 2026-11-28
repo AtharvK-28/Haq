@@ -86,10 +86,12 @@ const SCENES: Scene[] = [
   },
   {
     n: 11, hi: 'पक्की बात, वादे, कटौती', en: 'Agreements, promises, cuts, injuries, fixes',
-    what: 'The wage agreed at hiring is sealed, and every later day is checked against it. When the contractor quotes a smaller balance, “hisaab milao” lays out the unpaid days and finds the one missing from his count. A promise is asked about on its due day.',
+    what: 'The wage agreed at hiring is sealed, and every later day is checked against it. When the contractor quotes a smaller balance, “hisaab milao” lays out the unpaid days and finds the one missing from his count. After the complaint letter, the case is followed: where it was handed in, the hearing date (a reminder the day before), and what has been paid since. A promise is asked about on its due day.',
     actions: [
       { kind: 'say', as: 'raju', text: 'Ramesh ke saath 700 roz pe baat pakki hui, das din ka kaam' },
       { kind: 'say', as: 'raju', text: 'Ramesh bol raha hai sirf 650 baaki hai' },
+      { kind: 'say', as: 'raju', text: 'Ramesh ki shikayat labour office mein de di, sunwai 5 tareekh ko hai' },
+      { kind: 'say', as: 'raju', text: 'shikayat ka kya hua?' },
       { kind: 'say', as: 'raju', text: 'Ramesh ne bola shanivar ko 2000 dega' },
       { kind: 'say', as: 'raju', text: 'Suresh ne 100 kaat liye' },
       { kind: 'say', as: 'raju', text: 'Ramesh ki site pe chot lagi' },
