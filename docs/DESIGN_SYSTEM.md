@@ -9,7 +9,7 @@ The screen is a **mirror of the conversation**, not the interface. Design for so
 1. **One action:** the mic. Everything else is secondary and smaller.
 2. **Show what you heard.** Every utterance and reply appears as a caption.
 3. **Numbers are the hero.** Rupee amounts are the largest text after the mic.
-4. **Colour carries state, plus an icon and a word.** Never colour alone.
+4. **Colour carries state, plus an icon and a word.** Never colour alone. Brick is the app's identity (buttons, header card), never a money state: paid is green, owed is red.
 5. **Calm and trustworthy.** It handles people's money. No playful gimmicks, no confetti.
 6. **Bilingual by default.** Devanagari primary, Roman below it.
 
@@ -32,7 +32,7 @@ Earthy, site-inspired palette: cement, brick, safety-yellow accents.
 
   --accent:        #F2B705;  /* safety yellow: listening ring, highlights */
   --success:       #1E7B4F;  /* saved / haan */
-  --warning:       #B7791F;  /* needs confirmation */
+  --warning:       #8F5C0C;  /* needs confirmation (5.7:1 on white, passes AA as text) */
   --danger:        #B42318;  /* error / mic blocked */
   --info:          #2F5D8A;
 
