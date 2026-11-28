@@ -132,11 +132,11 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
     if (undone) chip = { text: t3(lang, 'हटाई गई', 'काढली', 'Undone'), tone: 'danger' };
     else if (e.kind === 'work') {
       chip = owed > 0 ? { text: `${t3(lang, 'बाकी', 'बाकी', 'owed')} ${formatINR(owed)}`, tone: 'owed' } : { text: `${t3(lang, 'पूरा मिला', 'पूर्ण मिळाले', 'paid')} ✓`, tone: 'paid' };
-      sub = [e.site, `${t3(lang, 'तय', 'ठरले', 'agreed')} ${formatINR(e.agreed)} · ${t3(lang, 'मिले', 'मिळाले', 'got')} ${formatINR(e.paid)}`, detail].filter(Boolean).join(' · ');
+      sub = [e.site, `${t3(lang, 'तय', 'ठरले', 'agreed')} ${formatINR(e.agreed)} · ${t3(lang, 'मिले', 'मिळाले', 'received')} ${formatINR(e.paid)}`, detail].filter(Boolean).join(' · ');
       details.push([t3(lang, 'तय', 'ठरले', 'Agreed'), formatINR(e.agreed)], [t3(lang, 'उस दिन मिले', 'त्या दिवशी मिळाले', 'Paid that day'), formatINR(e.paid)], [t3(lang, 'अभी बाकी', 'आता बाकी', 'Still owed'), formatINR(owed)]);
       if (e.site) details.push([t3(lang, 'साइट', 'साइट', 'Site'), e.site]);
     } else if (e.kind === 'payment') {
-      chip = e.advance ? { text: `${t3(lang, 'एडवांस', 'उचल', 'advance')} ${formatINR(e.paid)}`, tone: 'warning' } : { text: `+${formatINR(e.paid)} ${t3(lang, 'मिले', 'मिळाले', 'got')}`, tone: 'paid' };
+      chip = e.advance ? { text: `${t3(lang, 'एडवांस', 'उचल', 'advance')} ${formatINR(e.paid)}`, tone: 'warning' } : { text: `+${formatINR(e.paid)} ${t3(lang, 'मिले', 'मिळाले', 'received')}`, tone: 'paid' };
       sub = kindLabel(e, lang);
       details.push([t3(lang, 'मिले', 'मिळाले', 'Received'), formatINR(e.paid)]);
     } else if (e.amount !== undefined && (e.kind === 'promise' || e.kind === 'deduction' || e.kind === 'saving' || e.kind === 'goal')) {
