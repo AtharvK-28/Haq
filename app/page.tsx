@@ -12,7 +12,7 @@ import { DraftCard } from '@/components/DraftCard';
 import { MicButton, MicLabel } from '@/components/MicButton';
 import { Waveform } from '@/components/Waveform';
 import { DemoInput } from '@/components/DemoInput';
-import { Welcome } from '@/components/Welcome';
+import { SayHint, Welcome } from '@/components/Welcome';
 import { SavedToast } from '@/components/SavedToast';
 import { FirstGuide } from '@/components/FirstGuide';
 import { entryLine } from '@/lib/speakLines';
@@ -48,10 +48,10 @@ function useIsDesktop(): boolean {
 
 /** A round button beside the mic, its word hanging underneath so the circle lines up with the mic's. */
 function SideButton({ icon, word, label, onClick, on, tone }: { icon: React.ReactNode; word: string; label: string; onClick: () => void; on?: boolean; tone?: 'danger' }) {
-  const fill = tone === 'danger' ? 'bg-danger text-on-primary' : on ? 'bg-primary text-on-primary' : 'bg-surface text-text ring-1 ring-border hover:ring-primary';
+  const fill = tone === 'danger' ? 'bg-danger text-on-primary' : on ? 'bg-primary-soft text-primary ring-2 ring-primary' : 'bg-surface-2 text-text hover:bg-border';
   return (
     <button type="button" onClick={onClick} aria-label={label} {...(tone ? {} : { 'aria-expanded': !!on })} className="press group relative flex flex-col items-center">
-      <span className={`flex h-14 w-14 items-center justify-center rounded-full shadow-card transition-colors duration-200 ease-std ${fill}`}>{icon}</span>
+      <span className={`flex h-14 w-14 items-center justify-center rounded-full transition-colors duration-200 ease-std ${fill}`}>{icon}</span>
       <span className={`absolute top-full mt-1.5 whitespace-nowrap text-caption font-semibold leading-none ${tone === 'danger' ? 'text-danger' : on ? 'text-primary' : 'text-muted group-hover:text-text'}`}>{word}</span>
     </button>
   );
@@ -193,6 +193,8 @@ export default function CallScreen() {
   };
   const demo = demoOpen && <DemoInput lang={lang} onSend={call.sendText} onClose={() => setDemoOpen(false)} onSms={openSmsFromDemo} />;
   const sample = isDemoPhone(phone) ? SAMPLE_SMS.replace('{date}', new Date().toLocaleDateString('en-GB').replace(/\//g, '-')) : undefined;
+  // Something to try saying, by the mic, before a call (not over a conversation or a locked diary).
+  const hint = !showConversation && preview?.worker && !preview.locked ? <SayHint lang={lang} onSay={call.sendText} /> : null;
   const sms = smsOpen && <SmsSheet onSend={call.sendSms} onClose={() => setSmsOpen(false)} sample={sample} />;
 
   return (
@@ -243,9 +245,9 @@ export default function CallScreen() {
           ) : (
             <>
               <FirstGuide lang={lang} />
-              <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} onSwitch={setPhone} />
-              {/* Room to scroll the last card clear of the floating mic. */}
-              <div className="h-44 lg:hidden" aria-hidden />
+              <Welcome session={preview} phone={phone} lang={lang} onSwitch={setPhone} />
+              {/* The dock is sticky (it keeps its own place at the end), so only a little air is needed here. */}
+              <div className="h-2 lg:hidden" aria-hidden />
             </>
           )}
 
@@ -285,6 +287,7 @@ export default function CallScreen() {
               <Controls call={call} lang={lang} demoOpen={demoOpen} onDemo={toggleDemo} smsOpen={smsOpen} onSms={toggleSms} size="lg" />
               <Waveform active={call.micState === 'listening'} levels={call.levels} />
               <p className="text-caption text-muted">{HINT[lang]}</p>
+              {hint}
             </div>
             {toast}
             <DraftCard dialog={call.dialog} savedFlash={flash} onAnswer={call.pressButton} />
@@ -305,8 +308,11 @@ export default function CallScreen() {
             {demo}
           </div>
         )}
-        <div className="bg-gradient-to-t from-bg from-60% to-transparent pb-2 pt-8">
+        {/* A short fade, then solid: whatever scrolls underneath never shows behind the hint or the mic. */}
+        <div className="h-8 bg-gradient-to-t from-bg to-transparent" aria-hidden />
+        <div className="bg-bg pb-2">
           <div className="pointer-events-auto mx-auto flex w-full max-w-call flex-col items-center gap-1 px-4">
+            {hint && <div className="mb-3 w-full">{hint}</div>}
             <Controls call={call} lang={lang} demoOpen={demoOpen} onDemo={toggleDemo} smsOpen={smsOpen} onSms={toggleSms} size="md" />
             <Waveform active={call.micState === 'listening'} levels={call.levels} />
           </div>
