@@ -45,7 +45,7 @@ const WEEK: Record<Lang, string[]> = {
 };
 
 const CELL: Record<CalDay['state'], string> = {
-  paid: 'bg-primary text-on-primary',
+  paid: 'bg-success text-on-primary',
   unpaid: 'bg-surface text-danger ring-2 ring-inset ring-danger',
   nowork: 'bg-surface-2 text-muted line-through',
   none: 'text-muted hover:bg-surface-2',
@@ -152,7 +152,7 @@ export function MonthCalendar({ months, lines, today, lang }: { months: CalMonth
 
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted" aria-label={t(lang, 'संकेत', 'संकेत', 'Key')}>
             <li className="flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded bg-primary" aria-hidden />
+              <span className="h-3.5 w-3.5 rounded bg-success" aria-hidden />
               {t(lang, 'पैसा मिला', 'पैसे मिळाले', 'paid')}
             </li>
             <li className="flex items-center gap-1.5">
