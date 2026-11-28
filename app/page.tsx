@@ -14,6 +14,7 @@ import { Waveform } from '@/components/Waveform';
 import { DemoInput } from '@/components/DemoInput';
 import { Welcome } from '@/components/Welcome';
 import { SavedToast } from '@/components/SavedToast';
+import { FirstGuide } from '@/components/FirstGuide';
 import { entryLine } from '@/lib/speakLines';
 import type { SessionData } from '@/lib/store/queries';
 import type { Lang } from '@/lib/types';
@@ -239,6 +240,7 @@ export default function CallScreen() {
             </>
           ) : (
             <>
+              <FirstGuide lang={lang} />
               <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} onSwitch={setPhone} />
               {/* Room to scroll the last card clear of the floating mic. */}
               <div className="h-44 lg:hidden" aria-hidden />
