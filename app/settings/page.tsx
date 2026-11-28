@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, BellRing, Bot, Glasses, KeyRound, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
+import { ArrowRight, BellRing, Bot, Glasses, KeyRound, MapPin, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
 import { ReadingSwitches } from '@/components/ReadingPrefs';
+import { PlaceSwitch } from '@/components/PlaceSwitch';
 import { notify, reminderOn, setReminder } from '@/lib/reminder';
 import { useSettings } from '@/components/shell/SettingsProvider';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -141,6 +142,10 @@ export default function SettingsPage() {
 
       <Section icon={<Glasses size={18} aria-hidden />} title={<>पढ़ने में आसानी · Easier reading</>}>
         <ReadingSwitches lang={lang} />
+      </Section>
+
+      <Section icon={<MapPin size={18} aria-hidden />} title={<>काम की जगह · Work location</>}>
+        <PlaceSwitch lang={lang} />
       </Section>
 
       <Section icon={<Phone size={18} aria-hidden />} title={<>फ़ोन नंबर · Caller ID</>}>

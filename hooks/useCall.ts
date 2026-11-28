@@ -16,6 +16,7 @@ import type { SessionData } from '@/lib/store/queries';
 import type { ContractorReport, RateReport } from '@/lib/insights';
 import { cacheAppend, cachedSession, cacheSession, enqueue, flush, isOffline, pending } from '@/lib/outbox';
 import { callToday, simulatedOffline } from '@/lib/demo';
+import { placeForSave, warmPlace } from '@/lib/placeClient';
 
 export type MicState = 'idle' | 'listening' | 'processing' | 'speaking' | 'blocked';
 
@@ -268,7 +269,9 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       case 'saveEntry': {
         const blob = e.entry.kind === 'void' ? null : proof;
         setSavedFlash((n) => n + 1);
-        const item = { entry: e.entry, contractor: e.contractor };
+        // Opt-in (Settings): where the phone was, sealed with a day of work. Never blocks for long.
+        const geo = e.entry.kind === 'work' ? await placeForSave() : undefined;
+        const item = { entry: geo ? { ...e.entry, geo } : e.entry, contractor: e.contractor };
         // Anything already waiting goes first, so the chain keeps the order things were said.
         if (pending().length || simulatedOffline()) {
           enqueue(item);
@@ -277,7 +280,7 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
         }
         try {
           // Sequential on purpose: the server appends each entry to the hash chain in order.
-          const saved = await api<Entry & { corroborations?: number }>('/api/entries', { method: 'POST', body: JSON.stringify({ entry: e.entry, contractor: e.contractor }) });
+          const saved = await api<Entry & { corroborations?: number }>('/api/entries', { method: 'POST', body: JSON.stringify(item) });
           cacheAppend(s.phone, { entry: saved, contractor: e.contractor });
           if (blob) {
             const form = new FormData();
@@ -516,6 +519,7 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
         const extra = pending().flatMap((x) => (x.contractor ? [x.contractor] : []));
         s = { ...cached, entries: [...cached.entries, ...waiting], contractors: [...cached.contractors, ...extra.filter((c) => !cached.contractors.some((k) => k.id === c.id))], asks: [] };
       }
+      warmPlace();
       dispatch({
         type: 'START', phone, today: callToday(phone, todayLocal()), lang: langRef.current, locked: s.locked,
         worker: s.worker, contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays,

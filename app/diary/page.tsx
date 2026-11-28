@@ -9,6 +9,7 @@ import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
 import { BrickWall as BrickWallIcon, CalendarDays, CalendarRange, AlertTriangle, BadgeCheck, Gavel, PiggyBank, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
+import { geoText } from '@/lib/geo';
 import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
 import { countWord, renderReply, replyLang } from '@/lib/dialog/replies';
@@ -138,6 +139,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       if (e.pieceQty !== undefined) details.push([t3(lang, 'नाप × रेट', 'माप × दर', 'Measure × rate'), detail]);
       details.push([t3(lang, 'तय', 'ठरले', 'Agreed'), formatINR(e.agreed)], [t3(lang, 'उस दिन मिले', 'त्या दिवशी मिळाले', 'Paid that day'), formatINR(e.paid)], [t3(lang, 'अभी बाकी', 'आता बाकी', 'Still owed'), formatINR(owed)]);
       if (e.site) details.push([t3(lang, 'साइट', 'साइट', 'Site'), e.site]);
+      if (e.geo) details.push([t3(lang, 'फ़ोन की जगह', 'फोनची जागा', 'Phone location'), geoText(e.geo, lang)]);
     } else if (e.kind === 'payment') {
       chip = e.advance ? { text: `${t3(lang, 'एडवांस', 'उचल', 'advance')} ${formatINR(e.paid)}`, tone: 'warning' } : { text: `+${formatINR(e.paid)} ${t3(lang, 'मिले', 'मिळाले', 'received')}`, tone: 'paid' };
       sub = kindLabel(e, lang);

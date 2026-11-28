@@ -14,6 +14,7 @@ import { witnessesFor } from '@/lib/witness';
 import { firstInclusion } from '@/lib/anchor';
 import { minWageFromEnv, wageGap } from '@/lib/minwage';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
+import { geoText } from '@/lib/geo';
 import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
@@ -173,6 +174,7 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
                       <td className="py-1.5 pr-2">
                         {kindLabel(e, lang)}
                         {detail && <span className="text-caption text-ink-muted"> · {detail}</span>}
+                        {e.geo && <span className="block text-caption text-ink-muted">📍 {geoText(e.geo, lang)}</span>}
                       </td>
                       <td className="py-1.5 pr-2 text-right">{e.kind === 'work' ? formatINR(e.agreed) : '—'}</td>
                       <td className="py-1.5 pr-2 text-right">{isMoney(e) && e.paid ? formatINR(e.paid) : '—'}</td>

@@ -9,6 +9,7 @@ import { sealEntry } from '../chain';
 import { voidedIds } from '../money';
 import { corroborationFor } from '../corroborate';
 import { findCoworker } from '../witness';
+import { roundGeo, validGeo } from '../geo';
 
 // 'photo' entries are only made by /api/photo, which hashes the picture itself.
 const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'agreement', 'complaint', 'goal', 'saving', 'void'];
@@ -39,6 +40,7 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
   if (entry.pieceRate !== undefined && !measure(entry.pieceRate, 10_000)) return 'pieceRate must be a positive rate';
   if (entry.pieceUnit !== undefined && entry.pieceUnit !== 'sqft' && entry.pieceUnit !== 'rft') return 'unknown piece unit';
   if ((entry.pieceRate !== undefined || entry.pieceUnit !== undefined) && entry.pieceQty === undefined) return 'a piece rate needs its measure';
+  if (entry.geo !== undefined && !validGeo(entry.geo)) return 'geo must be { lat, lon, acc }';
   return undefined;
 }
 
@@ -53,6 +55,9 @@ const OWN_KINDS = new Set<EntryKind>(['nowork', 'goal', 'saving']);
  */
 export function saveEntry(db: DB, worker: Worker, entry: Entry, contractor?: Contractor): Saved | string {
   if (entry.workerId !== worker.id) return 'unknown worker';
+  // A location is kept only on a day of work, and only in its rounded, fixed-order form.
+  if (entry.geo && entry.kind === 'work' && validGeo(entry.geo)) entry.geo = roundGeo(entry.geo);
+  else delete entry.geo;
   // Only work and payments move money; the other kinds are notes.
   if (entry.kind !== 'work' && entry.kind !== 'payment') {
     entry.agreed = 0;

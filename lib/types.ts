@@ -156,6 +156,8 @@ export interface Entry {
   pieceQty?: number;
   pieceUnit?: 'sqft' | 'rft';
   pieceRate?: number;
+  /** work: where the phone was when it was saved (opt-in in Settings; about 100 m). */
+  geo?: { lat: number; lon: number; acc: number };
   /** complaint: filed, a hearing date (in dueDate), or closed. */
   stage?: ComplaintStage;
   /** complaint: where it was handed in. */
