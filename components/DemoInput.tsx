@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Send, X } from 'lucide-react';
+import { Landmark, Send, X } from 'lucide-react';
 import type { Lang } from '@/lib/types';
 
 export const EXAMPLES: Record<Lang, string[]> = {
@@ -126,7 +126,7 @@ export const EXAMPLES: Record<Lang, string[]> = {
 };
 
 /** Fallback for judges / unsupported browsers: same parser and dialog, typed instead of spoken. */
-export function DemoInput({ lang, onSend, onClose }: { lang: Lang; onSend: (t: string) => void; onClose: () => void }) {
+export function DemoInput({ lang, onSend, onClose, onSms }: { lang: Lang; onSend: (t: string) => void; onClose: () => void; onSms?: () => void }) {
   const [text, setText] = useState('');
   const send = (t: string) => {
     onSend(t);
@@ -163,6 +163,11 @@ export function DemoInput({ lang, onSend, onClose }: { lang: Lang; onSend: (t: s
         </button>
       </form>
       <div className="no-scrollbar -mx-3 mt-2 flex gap-2 overflow-x-auto px-3 pb-1">
+        {onSms && (
+          <button type="button" onClick={onSms} className="press flex shrink-0 items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3 py-1.5 text-caption font-semibold text-primary">
+            <Landmark size={14} aria-hidden /> {lang === 'en' ? 'Bank SMS' : lang === 'mr' ? 'बँक SMS' : 'बैंक SMS'}
+          </button>
+        )}
         {EXAMPLES[lang].map((ex) => (
           <button key={ex} type="button" onClick={() => send(ex)} className="press shrink-0 rounded-full border border-border bg-bg px-3 py-1.5 text-caption hover:border-primary hover:text-primary">
             {ex}

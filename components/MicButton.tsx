@@ -45,6 +45,7 @@ export function MicButton({
   onToggle,
   lang = 'hi',
   size = 'md',
+  showLabel = true,
 }: {
   state: MicState;
   active: boolean;
@@ -52,6 +53,8 @@ export function MicButton({
   lang?: Lang;
   /** md: phones (shrinks on short screens) · lg: desktop call panel */
   size?: 'md' | 'lg';
+  /** false: the caller places <MicLabel> itself (the dock does, below its row). */
+  showLabel?: boolean;
 }) {
   const pressedAt = useRef<number | null>(null);
   const startedByPress = useRef(false);
@@ -106,12 +109,20 @@ export function MicButton({
       >
         <Icon size={size === 'lg' ? 52 : 44} strokeWidth={1.75} className={state === 'processing' ? 'spin' : ''} aria-hidden />
       </button>
-      <p className="flex flex-col items-center text-center leading-tight" aria-live="polite">
-        <span lang={label.mainLang} className={size === 'lg' ? 'text-body-lg font-semibold' : 'text-body font-semibold'}>
-          {label.main}
-        </span>
-        {label.sub && lang === 'en' && <span className="text-caption text-muted">{label.sub}</span>}
-      </p>
+      {showLabel && <MicLabel state={state} active={active} lang={lang} size={size} />}
     </div>
+  );
+}
+
+/** "कॉल शुरू करें" / "सुन रही हूँ…": what the mic is doing, in words. */
+export function MicLabel({ state, active, lang = 'hi', size = 'md' }: { state: MicState; active: boolean; lang?: Lang; size?: 'md' | 'lg' }) {
+  const label = LABELS[lang][!active && state === 'idle' ? 'start' : state];
+  return (
+    <p className="flex flex-col items-center text-center leading-tight" aria-live="polite">
+      <span lang={label.mainLang} className={size === 'lg' ? 'text-body-lg font-semibold' : 'text-body font-semibold'}>
+        {label.main}
+      </span>
+      {label.sub && lang === 'en' && <span className="text-caption text-muted">{label.sub}</span>}
+    </p>
   );
 }

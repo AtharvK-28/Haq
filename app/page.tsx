@@ -9,7 +9,7 @@ import { useSettings } from '@/components/shell/SettingsProvider';
 import { Banner } from '@/components/Banner';
 import { CaptionList } from '@/components/CaptionList';
 import { DraftCard } from '@/components/DraftCard';
-import { MicButton } from '@/components/MicButton';
+import { MicButton, MicLabel } from '@/components/MicButton';
 import { Waveform } from '@/components/Waveform';
 import { DemoInput } from '@/components/DemoInput';
 import { Welcome } from '@/components/Welcome';
@@ -46,42 +46,40 @@ function useIsDesktop(): boolean {
   return desktop;
 }
 
-/** End call · mic · type instead. Shared by the mobile dock and the desktop call panel. */
-function Controls({ call, lang, demoOpen, onDemo, smsOpen, onSms, size }: { call: Call; lang: Lang; demoOpen: boolean; onDemo: () => void; smsOpen: boolean; onSms: () => void; size: 'md' | 'lg' }) {
+/** A round button beside the mic, its word hanging underneath so the circle lines up with the mic's. */
+function SideButton({ icon, word, label, onClick, on, tone }: { icon: React.ReactNode; word: string; label: string; onClick: () => void; on?: boolean; tone?: 'danger' }) {
+  const fill = tone === 'danger' ? 'bg-danger text-on-primary' : on ? 'bg-primary text-on-primary' : 'bg-surface text-text ring-1 ring-border hover:ring-primary';
   return (
-    <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-3">
-      <div className="flex justify-start">
-        {call.active && (
-          <button
-            type="button"
-            onClick={call.hangup}
-            aria-label="End call"
-            className="press flex h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-danger-soft px-3 font-semibold text-danger hover:brightness-95"
-          >
-            <PhoneOff size={18} aria-hidden />
-            <span className={size === 'lg' ? '' : 'sr-only sm:not-sr-only'}>{lang === 'en' ? 'End' : lang === 'mr' ? 'संपवा' : 'खत्म'}</span>
-          </button>
-        )}
+    <button type="button" onClick={onClick} aria-label={label} {...(tone ? {} : { 'aria-expanded': !!on })} className="press group relative flex flex-col items-center">
+      <span className={`flex h-14 w-14 items-center justify-center rounded-full shadow-card transition-colors duration-200 ease-std ${fill}`}>{icon}</span>
+      <span className={`absolute top-full mt-1.5 whitespace-nowrap text-caption font-semibold leading-none ${tone === 'danger' ? 'text-danger' : on ? 'text-primary' : 'text-muted group-hover:text-text'}`}>{word}</span>
+    </button>
+  );
+}
+
+/**
+ * The mic in the middle, one round button on each side. Before a call: bank SMS · mic · type.
+ * During a call, ending it takes the left place (a bank SMS is then a word away: "bank ka SMS aaya",
+ * or the link in the typing sheet). Shared by the mobile dock and the desktop call panel.
+ */
+function Controls({ call, lang, demoOpen, onDemo, smsOpen, onSms, size }: { call: Call; lang: Lang; demoOpen: boolean; onDemo: () => void; smsOpen: boolean; onSms: () => void; size: 'md' | 'lg' }) {
+  const t = (hi: string, mr: string, en: string) => (lang === 'en' ? en : lang === 'mr' ? mr : hi);
+  return (
+    <div className="flex w-full flex-col items-center gap-2">
+      <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex justify-center">
+          {call.active ? (
+            <SideButton tone="danger" onClick={call.hangup} icon={<PhoneOff size={22} aria-hidden />} word={t('कॉल खत्म', 'कॉल संपवा', 'End call')} label="End call" />
+          ) : (
+            <SideButton on={smsOpen} onClick={onSms} icon={<Landmark size={22} aria-hidden />} word={t('बैंक SMS', 'बँक SMS', 'Bank SMS')} label="बैंक SMS · Add a payment from a bank SMS" />
+          )}
+        </div>
+        <MicButton state={call.micState} active={call.active} onToggle={call.toggleMic} lang={lang} size={size} showLabel={false} />
+        <div className="flex justify-center">
+          <SideButton on={demoOpen} onClick={onDemo} icon={<Keyboard size={22} aria-hidden />} word={t('लिखें', 'लिहा', 'Type')} label="Type instead of speaking (demo input)" />
+        </div>
       </div>
-      <MicButton state={call.micState} active={call.active} onToggle={call.toggleMic} lang={lang} size={size} />
-      <div className="flex justify-end gap-1.5">
-        {[
-          { on: smsOpen, toggle: onSms, icon: <Landmark size={20} aria-hidden />, word: lang === 'en' ? 'Bank SMS' : lang === 'mr' ? 'बँक SMS' : 'बैंक SMS', label: 'बैंक SMS · Add a payment from a bank SMS' },
-          { on: demoOpen, toggle: onDemo, icon: <Keyboard size={20} aria-hidden />, word: lang === 'en' ? 'Type' : lang === 'mr' ? 'लिहा' : 'लिखें', label: 'Type instead of speaking (demo input)' },
-        ].map((b) => (
-          <button
-            key={b.label}
-            type="button"
-            onClick={b.toggle}
-            aria-expanded={b.on}
-            aria-label={b.label}
-            className={`press flex min-h-14 w-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl ${b.on ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-muted hover:text-text'}`}
-          >
-            {b.icon}
-            <span className="text-[12px] font-semibold leading-none">{b.word}</span>
-          </button>
-        ))}
-      </div>
+      <MicLabel state={call.micState} active={call.active} lang={lang} size={size} />
     </div>
   );
 }
@@ -189,7 +187,11 @@ export default function CallScreen() {
           : null;
   const toggleDemo = () => setDemoOpen((o) => !o);
   const toggleSms = () => setSmsOpen((o) => !o);
-  const demo = demoOpen && <DemoInput lang={lang} onSend={call.sendText} onClose={() => setDemoOpen(false)} />;
+  const openSmsFromDemo = () => {
+    setDemoOpen(false);
+    setSmsOpen(true);
+  };
+  const demo = demoOpen && <DemoInput lang={lang} onSend={call.sendText} onClose={() => setDemoOpen(false)} onSms={openSmsFromDemo} />;
   const sample = isDemoPhone(phone) ? SAMPLE_SMS.replace('{date}', new Date().toLocaleDateString('en-GB').replace(/\//g, '-')) : undefined;
   const sms = smsOpen && <SmsSheet onSend={call.sendSms} onClose={() => setSmsOpen(false)} sample={sample} />;
 
