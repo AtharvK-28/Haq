@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarClock, Check, PencilLine, Undo2, X } from 'lucide-react';
+import { CashStack } from '@/components/CashStack';
 import type { DialogState, DraftKind } from '@/lib/dialog/machine';
 import { addDays } from '@/lib/parser';
 import { balanceFor, formatINR } from '@/lib/money';
@@ -166,7 +167,13 @@ export function DraftCard({ dialog, savedFlash, onAnswer }: { dialog: DialogStat
       {(d.kind === 'work' || d.kind === 'payment') && (
         <>
           <Row deva="मिले" roman="Received" value={pending(d.paid)} tone="paid" />
-          <Row deva={d.kind === 'payment' ? 'अब बाकी' : 'बाकी'} roman="Owed" value={pending(balance)} strong tone="owed" />
+          {(d.paid ?? 0) > 0 && <CashStack amount={d.paid ?? 0} size="sm" className="justify-end py-2" />}
+          {balance !== undefined && balance < 0 ? (
+            // Paid more than was owed: the extra is an advance on the worker, never "−₹350 owed".
+            <Row deva="आप पर एडवांस" roman="Advance (on you)" value={formatINR(-balance)} strong />
+          ) : (
+            <Row deva={d.kind === 'payment' ? 'अब बाकी' : 'बाकी'} roman="Owed" value={pending(balance)} strong tone="owed" />
+          )}
         </>
       )}
       {d.kind === 'promise' && (

@@ -14,6 +14,7 @@ import { PhotoButton } from '@/components/PhotoButton';
 import { BrickWall } from '@/components/BrickWall';
 import { HisaabCard } from '@/components/HisaabCard';
 import { MonthCalendar, type DayLine } from '@/components/MonthCalendar';
+import { CashStack } from '@/components/CashStack';
 import { buildMonths } from '@/lib/calendar';
 import { unpaidByDay } from '@/lib/hotspots';
 import { verifyChain } from '@/lib/chain';
@@ -127,6 +128,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
         <div>
           <p className="text-label uppercase opacity-80">{t3(lang, 'कुल बाकी', 'एकूण बाकी', 'Total owed to you')}</p>
           <p className="tabular text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatINR(s.balances.total)}</p>
+          {s.balances.total > 0 && <CashStack amount={s.balances.total} className="mt-3" />}
         </div>
         <dl className="flex gap-6 text-body">
           <div>
