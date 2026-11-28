@@ -61,26 +61,23 @@ function Controls({ call, lang, demoOpen, onDemo, smsOpen, onSms, size }: { call
         )}
       </div>
       <MicButton state={call.micState} active={call.active} onToggle={call.toggleMic} lang={lang} size={size} />
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onSms}
-          aria-expanded={smsOpen}
-          aria-label="बैंक SMS · Add a payment from a bank SMS"
-          title="Bank SMS"
-          className={`press flex h-12 w-12 items-center justify-center rounded-full ${smsOpen ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-muted hover:text-text'}`}
-        >
-          <Landmark size={20} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={onDemo}
-          aria-expanded={demoOpen}
-          aria-label="Type instead of speaking (demo input)"
-          className={`press flex h-12 w-12 items-center justify-center rounded-full ${demoOpen ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-muted hover:text-text'}`}
-        >
-          <Keyboard size={20} aria-hidden />
-        </button>
+      <div className="flex justify-end gap-1.5">
+        {[
+          { on: smsOpen, toggle: onSms, icon: <Landmark size={20} aria-hidden />, word: lang === 'en' ? 'Bank SMS' : lang === 'mr' ? 'बँक SMS' : 'बैंक SMS', label: 'बैंक SMS · Add a payment from a bank SMS' },
+          { on: demoOpen, toggle: onDemo, icon: <Keyboard size={20} aria-hidden />, word: lang === 'en' ? 'Type' : lang === 'mr' ? 'लिहा' : 'लिखें', label: 'Type instead of speaking (demo input)' },
+        ].map((b) => (
+          <button
+            key={b.label}
+            type="button"
+            onClick={b.toggle}
+            aria-expanded={b.on}
+            aria-label={b.label}
+            className={`press flex min-h-14 w-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl ${b.on ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-muted hover:text-text'}`}
+          >
+            {b.icon}
+            <span className="text-[12px] font-semibold leading-none">{b.word}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -231,7 +228,11 @@ export default function CallScreen() {
               {!desktop && <DraftCard dialog={call.dialog} savedFlash={flash} onAnswer={call.pressButton} />}
             </>
           ) : (
-            <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} onSwitch={setPhone} />
+            <>
+              <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} onSwitch={setPhone} />
+              {/* Room to scroll the last card clear of the floating mic. */}
+              <div className="h-44 lg:hidden" aria-hidden />
+            </>
           )}
 
           {call.doc && (

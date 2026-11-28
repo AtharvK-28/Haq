@@ -1,6 +1,8 @@
 'use client';
 
-import { AlertTriangle, Lock, Sparkles, UserPlus, Users } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Lock, RefreshCw, Sparkles, UserPlus, Users } from 'lucide-react';
+import { todayEntries } from '@/lib/todayLine';
 import { WhoBadge } from '@/components/WhoBadge';
 import { whoName } from '@/lib/who';
 import { displayPhone, normalizePhone } from '@/lib/phone';
@@ -32,9 +34,9 @@ const TRY: Record<Lang, Array<{ say: string; show: string }>> = {
 };
 
 const T = {
-  hi: { hello: (n: string) => `नमस्ते ${n} जी`, owed: 'कुल बाकी', none: 'अभी कुछ बाकी नहीं', overdue: (d: number) => `${d} दिन से बाकी`, tryTitle: 'आप बोल सकते हैं', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', shared: 'इस फ़ोन पर', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।' },
-  mr: { hello: (n: string) => `नमस्कार ${n} जी`, owed: 'एकूण बाकी', none: 'आत्ता काही बाकी नाही', overdue: (d: number) => `${d} दिवसांपासून बाकी`, tryTitle: 'तुम्ही सांगू शकता', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', shared: 'या फोनवर', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।' },
-  en: { hello: (n: string) => `Hello, ${n}`, owed: 'Total owed to you', none: 'Nothing pending right now', overdue: (d: number) => `unpaid for ${d} days`, tryTitle: 'Try saying', locked: 'This diary has a PIN. Start the call and say it.', shared: 'On this phone', fresh: 'New number. Start the call and you’ll be asked your name.' },
+  hi: { today: 'आज', notYet: 'आज अभी कुछ नहीं लिखा', notYetSub: 'माइक दबाकर आज का काम बोलिए', agreed: 'तय', got: 'मिले', noWork: 'काम नहीं मिला', more: (n: number) => `+${n} और`, another: 'दूसरा', hello: (n: string) => `नमस्ते ${n} जी`, owed: 'कुल बाकी', none: 'अभी कुछ बाकी नहीं', overdue: (d: number) => `${d} दिन से बाकी`, tryTitle: 'आप बोल सकते हैं', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', shared: 'इस फ़ोन पर', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।' },
+  mr: { today: 'आज', notYet: 'आज अजून काही नोंदवलं नाही', notYetSub: 'माइक दाबून आजचं काम सांगा', agreed: 'ठरले', got: 'मिळाले', noWork: 'काम मिळालं नाही', more: (n: number) => `+${n} अजून`, another: 'दुसरं', hello: (n: string) => `नमस्कार ${n} जी`, owed: 'एकूण बाकी', none: 'आत्ता काही बाकी नाही', overdue: (d: number) => `${d} दिवसांपासून बाकी`, tryTitle: 'तुम्ही सांगू शकता', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', shared: 'या फोनवर', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।' },
+  en: { today: 'Today', notYet: 'Nothing logged yet today', notYetSub: 'Press the mic and say today’s work', agreed: 'agreed', got: 'received', noWork: 'no work', more: (n: number) => `+${n} more`, another: 'Another', hello: (n: string) => `Hello, ${n}`, owed: 'Total owed to you', none: 'Nothing pending right now', overdue: (d: number) => `unpaid for ${d} days`, tryTitle: 'Try saying', locked: 'This diary has a PIN. Start the call and say it.', shared: 'On this phone', fresh: 'New number. Start the call and you’ll be asked your name.' },
 } as const;
 
 /** Before the call: who's calling, what's owed, what's overdue, and what you can say. */
@@ -44,6 +46,17 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
   const name = w ? (lang === 'en' ? w.name : w.nameDeva ?? devaName(w.name)) : '';
   const late = session && !session.locked ? overdue(session.entries, session.contractors, todayLocal()) : [];
   const owing = session?.balances.byContractor.filter((b) => b.balance > 0) ?? [];
+  const today = session && !session.locked ? todayEntries(session.entries, todayLocal()) : [];
+  const first = today[0];
+  const firstWho = first ? session?.contractors.find((c) => c.id === first.contractorId) : undefined;
+  const firstText = !first
+    ? ''
+    : first.kind === 'nowork'
+      ? t.noWork
+      : `${firstWho ? whoName(firstWho, lang) : ''} · ${first.kind === 'work' ? `${formatINR(first.agreed)} ${t.agreed}, ` : ''}${formatINR(first.paid)} ${t.got}`;
+  // One suggestion at a time (a different one each visit), with a button for another.
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * TRY[lang].length));
+  const shown = TRY[lang][tip % TRY[lang].length];
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,7 +79,24 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
           <div className="grid gap-5 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-end">
             <div>
               <p className="text-[26px] font-bold leading-tight tracking-tight">{t.hello(name)}</p>
-              <p className="tabular text-caption opacity-75">{displayPhone(w.phone)}</p>
+              {!session.locked && (
+                <div className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2 ${first ? 'bg-black/15' : 'bg-accent text-text'}`}>
+                  {first ? <CheckCircle2 size={20} className="mt-0.5 shrink-0" aria-hidden /> : <Clock size={20} className="mt-0.5 shrink-0" aria-hidden />}
+                  <span className="text-body font-semibold leading-snug">
+                    {first ? (
+                      <>
+                        {t.today}: {firstText}
+                        {today.length > 1 && <span className="font-normal opacity-85"> · {t.more(today.length - 1)}</span>}
+                      </>
+                    ) : (
+                      <>
+                        {t.notYet}
+                        <span className="block text-caption font-normal">{t.notYetSub}</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+              )}
               {session.locked ? (
                 <p className="mt-4 flex items-center gap-2 rounded-md bg-black/15 px-3 py-2 text-body">
                   <Lock size={18} aria-hidden /> {t.locked}
@@ -161,17 +191,23 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
           <p className="mb-2 flex items-center gap-1.5 text-label uppercase text-muted">
             <Sparkles size={14} aria-hidden /> {t.tryTitle}
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {TRY[lang].map((x) => (
-              <button
-                key={x.say}
-                type="button"
-                onClick={() => onSay(x.say)}
-                className="press rounded-md bg-surface px-4 py-3 text-left text-body shadow-card hover:text-primary"
-              >
-                {x.show}
-              </button>
-            ))}
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => onSay(shown.say)}
+              className="press min-w-0 flex-1 rounded-md bg-surface px-4 py-3 text-left text-body shadow-card hover:text-primary"
+            >
+              {shown.show}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTip((i) => i + 1)}
+              aria-label={t.another}
+              className="press flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md bg-surface-2 text-muted hover:text-text"
+            >
+              <RefreshCw size={18} aria-hidden />
+              <span className="text-[12px] font-semibold">{t.another}</span>
+            </button>
           </div>
         </section>
       )}

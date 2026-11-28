@@ -89,7 +89,7 @@ export function MicButton({
       <button
         type="button"
         aria-pressed={state === 'listening'}
-        aria-label={`${label.main} · ${label.sub}`}
+        aria-label={label.sub ? `${label.main} · ${label.sub}` : label.main}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerLeave={() => (pressedAt.current = null)}
@@ -110,7 +110,7 @@ export function MicButton({
         <span lang={label.mainLang} className={size === 'lg' ? 'text-body-lg font-semibold' : 'text-body font-semibold'}>
           {label.main}
         </span>
-        <span className="text-caption text-muted">{label.sub}</span>
+        {label.sub && lang === 'en' && <span className="text-caption text-muted">{label.sub}</span>}
       </p>
     </div>
   );
