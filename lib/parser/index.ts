@@ -10,17 +10,27 @@ import {
 import { hasKw, isKw } from './normalize';
 import type { Lang } from '../types';
 import { matchContractor } from './fuzzy';
+import { selfIntro } from './person';
 
 export { normalize } from './normalize';
 export { wordsToNumber, readNumber } from './numbers';
 export { matchContractor, nameSimilarity, nameKey } from './fuzzy';
 export { addDays, MAX_DAYS } from './entities';
 export { devaName, romanToDeva, devaToRoman, titleCase, hasDevanagari } from './translit';
+export { selfIntro } from './person';
 
 export function parse(text: string, ctx: ParseContext): ParseResult {
   const { tokens, question } = normalize(text);
   const amounts = tokens.flatMap((t) => (t.kind === 'num' ? [t.value] : []));
   if (tokens.length === 0) return { intent: 'UNKNOWN', confidence: 0, fields: {}, missing: [], amounts };
+
+  // "Main Sunita bol rahi hoon": a whole-sentence introduction (a name when signing up).
+  const intro = selfIntro(text);
+  if (intro) {
+    const deva = intro.deva ? { deva: { name: intro.deva } } : {};
+    if (ctx.onboarding) return { intent: 'GIVE_NAME', confidence: 0.9, fields: { name: intro.name }, ...deva, missing: [], amounts };
+    return { intent: 'SWITCH_PERSON', confidence: 0.9, fields: { name: intro.name, ...(intro.strong ? { introStrong: true } : {}) }, ...deva, missing: [], amounts };
+  }
 
   const intent = detectIntent(tokens, question, ctx);
   const fields: ParseFields = {};

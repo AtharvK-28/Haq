@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { displayPhone } from '@/lib/phone';
 import { headers } from 'next/headers';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
@@ -93,7 +94,7 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
               <dt className="text-ink-muted">मज़दूर · Worker</dt>
               <dd className="font-semibold">{s.worker.name}</dd>
               <dt className="text-ink-muted">फ़ोन · Phone</dt>
-              <dd className="tabular">{s.worker.phone}</dd>
+              <dd className="tabular">{displayPhone(s.worker.phone)}</dd>
               <dt className="text-ink-muted">ठेकेदार · Contractor</dt>
               <dd className="font-semibold">
                 {contractors.length === 1 ? (

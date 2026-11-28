@@ -2,7 +2,9 @@
 // Each function works on a DB inside mutateDB, for a worker who is already allowed to act
 // (unlocked in the browser, or past the PIN on the phone).
 
-import type { Contractor, DB, Entry, EntryKind, Worker } from '../types';
+import type { Contractor, DB, Entry, EntryKind, Lang, Worker } from '../types';
+import { basePhone, MAX_HOUSEHOLD, normalizePhone } from '../phone';
+import { nameSimilarity } from '../parser/fuzzy';
 import { sealEntry } from '../chain';
 import { voidedIds } from '../money';
 import { corroborationFor } from '../corroborate';
@@ -134,4 +136,30 @@ export function escalate(db: DB, w: Worker, contractorId: string, stage: number)
   if (!db.contractors.some((c) => c.id === contractorId && c.workerId === w.id)) return false;
   w.escalated = { ...(w.escalated ?? {}), [contractorId]: stage };
   return true;
+}
+
+/**
+ * A second (third, fourth) person on a shared phone gets their own empty diary, keyed "+91…#2".
+ * Returns the key (an existing one if that name is already on the phone), 'full', or 'unknown'.
+ */
+export function addHousehold(db: DB, phone: string, name: string, nameDeva: string | undefined, lang: Lang): string | 'full' | 'unknown' {
+  const base = basePhone(phone);
+  const members = db.workers.filter((w) => basePhone(w.phone) === base);
+  if (!base || !members.length) return 'unknown';
+  const same = members.find((w) => nameSimilarity(w.name, name) >= 0.85);
+  if (same) return normalizePhone(same.phone);
+  if (members.length >= MAX_HOUSEHOLD) return 'full';
+  const used = new Set(members.map((w) => normalizePhone(w.phone)));
+  let n = 2;
+  while (used.has(`${base}#${n}`)) n++;
+  const key = `${base}#${n}`;
+  db.workers.push({
+    id: `w_${base.replace(/\D/g, '')}_${n}`,
+    phone: key,
+    name: name.trim().slice(0, 40),
+    ...(nameDeva ? { nameDeva: nameDeva.slice(0, 40) } : {}),
+    lang,
+    createdAt: new Date().toISOString(),
+  });
+  return key;
 }

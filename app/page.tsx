@@ -96,8 +96,8 @@ const DOC_LABEL: Record<CallDoc['kind'], [string, string]> = {
 };
 
 export default function CallScreen() {
-  const { phone, lang, setLang } = useSettings();
-  const call = useCall(phone, lang, setLang);
+  const { phone, lang, setLang, setPhone } = useSettings();
+  const call = useCall(phone, lang, setLang, setPhone);
   const [demoOpen, setDemoOpen] = useState(false);
   const [smsOpen, setSmsOpen] = useState(false);
   const [flash, setFlash] = useState(false);
@@ -231,7 +231,7 @@ export default function CallScreen() {
               {!desktop && <DraftCard dialog={call.dialog} savedFlash={flash} onAnswer={call.pressButton} />}
             </>
           ) : (
-            <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} />
+            <Welcome session={preview} phone={phone} lang={lang} onSay={call.sendText} onSwitch={setPhone} />
           )}
 
           {call.doc && (

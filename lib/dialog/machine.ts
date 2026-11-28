@@ -1,10 +1,7 @@
 // Conversation state machine (TRD §7). Pure reducer: (state, event) → {state, effects}.
 // No browser or Node APIs; ids and timestamps come from the events.
 
-import type {
-  CallAsk, Contractor, Entry, Intent, ParseContext, ParseResult, Payday, Slot, Worker, Expectation,
-  ParseFields, CorrectableField, Lang, Period,
-} from '../types';
+import type { CallAsk, Contractor, Entry, Intent, ParseContext, ParseResult, Payday, Slot, Worker, Expectation, ParseFields, CorrectableField, Lang, Period, HouseholdMember } from '../types';
 import type { ContractorReport, RateReport } from '../insights';
 import { escalationDue } from '../escalation';
 import { paydaySoon } from '../payday';
@@ -13,6 +10,8 @@ import { chaiLine } from '../chai';
 import { matchPayer, parseBankSms } from '../sms';
 import { yearReview } from '../year';
 import { reconcile } from '../reconcile';
+import { MAX_HOUSEHOLD, normalizePhone } from '../phone';
+import { nameSimilarity } from '../parser/fuzzy';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
 import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
 import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
@@ -42,6 +41,8 @@ export type Mode =
   | 'CHECKING_PIN'
   | 'NEW_PIN'
   | 'NEW_PIN_CONFIRM'
+  /** "Sunita ji ki alag diary banaun?": only yes or no; while a diary is locked, "no" goes back to the PIN. */
+  | 'CONFIRM_HOUSEHOLD'
   | 'ENDED';
 
 /** What a spoken entry can become. no-work days and broken promises are saved without a draft. */
@@ -97,6 +98,10 @@ export type PendingAsk =
 export interface DialogState {
   mode: Mode;
   phone: string;
+  /** Everyone on this phone (a shared family phone). */
+  household?: HouseholdMember[];
+  /** A new person introduced themselves; resume: they interrupted the PIN question. */
+  newPerson?: { name: string; deva?: string; resume?: 'pin' };
   today: string;
   lang: Lang;
   worker: Worker | null;
@@ -146,6 +151,7 @@ export type DialogEvent =
       asks?: CallAsk[];
       minWage?: number;
       paydays?: Record<string, Payday>;
+      household?: HouseholdMember[];
     }
   | { type: 'UNLOCKED'; contractors: Contractor[]; entries: Entry[]; drafts: Entry[]; asks?: CallAsk[] }
   /** Answers the server works out across workers (only from those who share). */
@@ -196,6 +202,10 @@ export type Effect =
   /** Check a spoken PIN with the server; it answers with UNLOCKED or PIN_REJECTED. */
   | { type: 'unlock'; pin: string }
   | { type: 'setPin'; pin: string }
+  /** Someone else on this phone: end this call and start one for their diary. */
+  | { type: 'switchWorker'; phone: string }
+  /** A new person on this phone: make their diary, then switch to it. */
+  | { type: 'createHousehold'; name: string; nameDeva?: string }
   | { type: 'endSession' };
 
 export interface Step {
@@ -295,7 +305,8 @@ export function expectationFor(state: DialogState): Expectation | undefined {
     case 'CONFIRM_UNDO':
     case 'CONFIRM_PROMISE':
     case 'CONFIRM_FIX':
-    case 'CONFIRM_ASK': return 'confirm';
+    case 'CONFIRM_ASK':
+    case 'CONFIRM_HOUSEHOLD': return 'confirm';
     case 'ASK_WHAT_WRONG': return 'correction';
     case 'ASK_PIN':
     case 'NEW_PIN':
@@ -789,6 +800,7 @@ function start(ev: Extract<DialogEvent, { type: 'START' }>): Step {
     entries: ev.entries,
     minWage: ev.minWage,
     paydays: ev.paydays,
+    ...(ev.household?.length ? { household: ev.household } : {}),
   };
   if (!ev.worker) return { state: { ...base, mode: 'ONBOARDING' }, effects: [say(base, 'askName'), LISTEN] };
   if (ev.locked) {
@@ -967,7 +979,8 @@ function reprompt(state: DialogState): Effect[] {
     case 'CONFIRM_UNDO':
     case 'CONFIRM_PROMISE':
     case 'CONFIRM_FIX':
-    case 'CONFIRM_ASK': return [say(state, 'confirmYesNo')];
+    case 'CONFIRM_ASK':
+    case 'CONFIRM_HOUSEHOLD': return [say(state, 'confirmYesNo')];
     case 'ASK_WHAT_WRONG': return [say(state, 'askWhatWrong')];
     case 'ASK_PIN':
     case 'NEW_PIN':
@@ -979,7 +992,7 @@ function reprompt(state: DialogState): Effect[] {
 function failure(state: DialogState, kind: 'noise' | 'unknown'): Step {
   const failCount = state.failCount + 1;
   const s: DialogState = { ...state, failCount };
-  const yesNoOnly = state.mode === 'CONFIRM_UNDO' || state.mode === 'CONFIRM_FIX' || state.mode === 'CONFIRM_PROMISE' || state.mode === 'CONFIRM_ASK';
+  const yesNoOnly = state.mode === 'CONFIRM_UNDO' || state.mode === 'CONFIRM_FIX' || state.mode === 'CONFIRM_PROMISE' || state.mode === 'CONFIRM_ASK' || state.mode === 'CONFIRM_HOUSEHOLD';
   const canSlot = state.mode !== 'ONBOARDING' && !yesNoOnly && !isPinMode(state) && !state.slotMode;
   if (failCount >= 2 && canSlot) {
     const draft = state.draft ?? { kind: 'work' as const, date: state.today, transcript: '' };
@@ -1016,7 +1029,13 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
     if (!s.lastSpoken.length) return { state: s, effects: [say(s, 'help'), LISTEN] };
     return { state: s, effects: [...s.lastSpoken, LISTEN] };
   }
-  if (p.intent === 'SET_LANG' && p.fields.lang && !isPinMode(s) && s.mode !== 'ONBOARDING') return switchLang(s, p.fields.lang);
+  if (p.intent === 'SET_LANG' && p.fields.lang && !isPinMode(s) && s.mode !== 'ONBOARDING' && s.mode !== 'CONFIRM_HOUSEHOLD') return switchLang(s, p.fields.lang);
+  // "Main Sunita bol rahi hoon": someone else picked up the phone (not mid-entry, not during sign-up).
+  if (p.intent === 'SWITCH_PERSON' && s.mode !== 'ONBOARDING' && s.mode !== 'CONFIRM_HOUSEHOLD' && !s.draft) {
+    const who = switchPerson(s, p);
+    if (who) return who;
+    if (isPinMode(s)) return failure(s, 'unknown');
+  }
   // "hatao" while an entry is still being confirmed: drop that draft.
   if (p.intent === 'UNDO' && s.draft && s.mode !== 'AWAIT_COMMAND') return discardDraft(s);
 
@@ -1032,6 +1051,7 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
     case 'CONFIRM_PROMISE': return promiseAnswer(s, p, text, now);
     case 'CONFIRM_FIX': return confirmFix(s, p, text, now);
     case 'CONFIRM_ASK': return askAnswer(s, p, text, now);
+    case 'CONFIRM_HOUSEHOLD': return householdAnswer(s, p);
     case 'ASK_PIN':
     case 'NEW_PIN':
     case 'NEW_PIN_CONFIRM': return pinAnswer(s, p);
@@ -1050,6 +1070,55 @@ function onboarding(state: DialogState, p: ParseResult, now: string): Step {
   const worker: Worker = { id: `w_${state.phone.replace(/\D/g, '') || stamp(now)}`, phone: state.phone, name, nameDeva: deva, lang: state.lang, createdAt: now };
   const s: DialogState = { ...ok(state), worker, mode: 'AWAIT_COMMAND' };
   return { state: s, effects: [{ type: 'createWorker', worker }, say(s, 'nameSaved', { name: { roman: name, deva } }), LISTEN] };
+}
+
+/** The person named, matched against everyone on this phone. Undefined: not an introduction after all. */
+function switchPerson(state: DialogState, p: ParseResult): Step | undefined {
+  const name = p.fields.name;
+  const me = state.worker;
+  if (!name || !me) return undefined;
+  const deva = p.deva?.name;
+  const here = normalizePhone(state.phone);
+  const members: HouseholdMember[] = state.household?.length ? state.household : [{ key: here, name: me.name, ...(me.nameDeva ? { nameDeva: me.nameDeva } : {}) }];
+  const hit = members.find((m) => nameSimilarity(m.name, name) >= 0.85 || (!!deva && m.nameDeva === deva));
+  const owner = workerName(me);
+  const locked = state.mode === 'ASK_PIN';
+  if (hit && hit.key === here) {
+    // Already their diary: carry on (still asking for the PIN if it is locked).
+    if (locked) return { state: ok(state), effects: [say(state, 'askPin', { name: owner }), LISTEN] };
+    return reply(ok(state), [say(state, 'personSame', { name: owner })]);
+  }
+  if (hit) {
+    const s: DialogState = { ...ok(state), mode: 'ENDED', asks: undefined, promiseId: undefined };
+    return { state: s, effects: [say(s, 'personSwitch', { name: nameVar(hit.name, hit.nameDeva) }), { type: 'switchWorker', phone: hit.key }] };
+  }
+  // A new person: only from a clear introduction ("bol rahi hoon"), never from "main theek hoon".
+  if (!p.fields.introStrong) return undefined;
+  if (members.length >= MAX_HOUSEHOLD) {
+    const full = say(state, 'householdFull');
+    return locked ? { state: ok(state), effects: [full, say(state, 'askPin', { name: owner }), LISTEN] } : reply(ok(state), [full]);
+  }
+  const s: DialogState = { ...ok(state), mode: 'CONFIRM_HOUSEHOLD', newPerson: { name, ...(deva ? { deva } : {}), ...(locked ? { resume: 'pin' as const } : {}) } };
+  return { state: s, effects: [say(s, 'householdNew', { name: nameVar(name, deva), owner }), LISTEN] };
+}
+
+/** "Sunita ji ki alag diary banaun?" Anything but yes or no is asked again, never run as a command. */
+function householdAnswer(state: DialogState, p: ParseResult): Step {
+  const np = state.newPerson;
+  const back: DialogState = { ...ok(state), newPerson: undefined, mode: np?.resume === 'pin' ? 'ASK_PIN' : 'AWAIT_COMMAND' };
+  const owner = state.worker ? workerName(state.worker) : nameVar('');
+  if (!np) return { state: back, effects: [LISTEN] };
+  if (p.intent === 'CONFIRM_YES') {
+    return {
+      state: { ...back, mode: 'ENDED' },
+      effects: [say(state, 'householdMade', { name: nameVar(np.name, np.deva) }), { type: 'createHousehold', name: np.name, ...(np.deva ? { nameDeva: np.deva } : {}) }],
+    };
+  }
+  if (p.intent === 'CONFIRM_NO') {
+    if (np.resume === 'pin') return { state: back, effects: [say(state, 'askPin', { name: owner }), LISTEN] };
+    return { state: back, effects: [say(state, 'householdKept', { owner }), LISTEN] };
+  }
+  return failure(state, 'unknown');
 }
 
 function resolveAsked(state: DialogState, p: ParseResult): Contractor | undefined | 'unknown' {

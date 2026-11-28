@@ -4,6 +4,7 @@
 // (speech out, listening, saving) one at a time, in order.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizePhone } from '@/lib/phone';
 import { initialState, isPinMode, parseContext, reduce, SILENCE_END_S, SILENCE_NUDGE_S, type DialogEvent, type DialogState, type Effect } from '@/lib/dialog/machine';
 import { parse } from '@/lib/parser';
 import { createRecognizer, secureContext, STT_LANG, sttSupported, type Alternative, type Recognizer } from '@/lib/speech/stt';
@@ -51,8 +52,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** `onLang` is called when the worker switches language by voice ("Marathi mein bolo"). */
-export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void) {
+/**
+ * `onLang` is called when the worker switches language by voice ("Marathi mein bolo").
+ * `onPhone` is called when someone else on a shared phone takes over ("Main Sunita bol rahi hoon").
+ */
+export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void, onPhone?: (key: string) => void) {
   const [dialog, setDialog] = useState<DialogState>(initialState);
   const [active, setActive] = useState(false);
   const [micState, setMicState] = useState<MicState>('idle');
@@ -67,6 +71,10 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
   const [smsRequest, setSmsRequest] = useState(0);
 
   const stateRef = useRef<DialogState>(dialog);
+  const onPhoneRef = useRef(onPhone);
+  onPhoneRef.current = onPhone;
+  /** The diary to open once the phone setting has switched to it. */
+  const switchTo = useRef<string | null>(null);
   const activeRef = useRef(false);
   const runner = useRef<Promise<void>>(Promise.resolve());
   /** Bumped when the worker interrupts: queued speech/listen from older turns is skipped, saves still run. */
@@ -402,6 +410,31 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       case 'setPin':
         await api('/api/pin', { method: 'POST', body: JSON.stringify({ phone: s.phone, pin: e.pin }) }).catch(() => setError('save-failed'));
         return;
+      case 'switchWorker':
+      case 'createHousehold': {
+        let key: string | null = e.type === 'switchWorker' ? e.phone : null;
+        if (e.type === 'createHousehold') {
+          const made = await api<{ key: string }>('/api/session/household', {
+            method: 'POST',
+            body: JSON.stringify({ phone: s.phone, name: e.name, nameDeva: e.nameDeva, lang: langRef.current }),
+          }).catch(() => null);
+          key = made?.key ?? null;
+          if (!key) setError('save-failed');
+        }
+        // End this person's call quietly; the next one starts on the other diary.
+        stopListening();
+        resetSilence();
+        activeRef.current = false;
+        setActive(false);
+        setMicState('idle');
+        mic.current?.close();
+        mic.current = null;
+        if (key && onPhoneRef.current) {
+          switchTo.current = key;
+          onPhoneRef.current(key);
+        }
+        return;
+      }
       case 'endSession':
         stopListening();
         resetSilence();
@@ -483,6 +516,7 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       dispatch({
         type: 'START', phone, today: callToday(phone, todayLocal()), lang: langRef.current, locked: s.locked,
         worker: s.worker, contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays,
+        household: s.household,
       });
     } catch {
       activeRef.current = false;
@@ -491,6 +525,14 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       setError('server');
     }
   }, [dispatch, phone]);
+
+  // After "Main Sunita bol rahi hoon": once the phone setting points at her diary, start her call.
+  useEffect(() => {
+    if (switchTo.current && normalizePhone(switchTo.current) === normalizePhone(phone)) {
+      switchTo.current = null;
+      void start();
+    }
+  }, [phone, start]);
 
   const hangup = useCallback(() => {
     if (!activeRef.current) return;

@@ -9,7 +9,7 @@ const DATE_COOKIE = 'mh_demo_date';
 const OFFLINE_KEY = 'mh_sim_offline';
 
 export function isDemoPhone(phone: string): boolean {
-  return DEMO_PHONES.includes(phone);
+  return DEMO_PHONES.includes(phone.split('#')[0]);
 }
 
 function notify(): void {

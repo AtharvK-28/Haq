@@ -102,7 +102,7 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
   const contractorHi = devaName(f.contractor.name, f.contractor.aliases);
   const v = {
     name: lang === 'en' ? f.worker.name : workerHi,
-    phone: f.worker.phone,
+    phone: f.worker.phone.split('#')[0],
     contractor: lang === 'en' ? f.contractor.name : contractorHi,
     site,
     days: String(work.length),

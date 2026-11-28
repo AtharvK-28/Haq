@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
 import { AlertTriangle, BadgeCheck, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
@@ -112,7 +113,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
         roman="Diary"
         sub={
           <>
-            {s.worker.name} · <span className="tabular">{s.worker.phone}</span>
+            {s.worker.name} · <span className="tabular">{displayPhone(s.worker.phone)}</span>
           </>
         }
         actions={

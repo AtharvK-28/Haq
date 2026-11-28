@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertTriangle, Lock, Sparkles, UserPlus } from 'lucide-react';
+import { AlertTriangle, Lock, Sparkles, UserPlus, Users } from 'lucide-react';
+import { displayPhone, normalizePhone } from '@/lib/phone';
 import type { SessionData } from '@/lib/store/queries';
 import { formatINR, overdue } from '@/lib/money';
 import { devaName } from '@/lib/parser';
@@ -29,13 +30,13 @@ const TRY: Record<Lang, Array<{ say: string; show: string }>> = {
 };
 
 const T = {
-  hi: { hello: (n: string) => `नमस्ते ${n} भाई`, owed: 'कुल बाकी', none: 'अभी कुछ बाकी नहीं', overdue: (d: number) => `${d} दिन से बाकी`, tryTitle: 'आप बोल सकते हैं', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।' },
-  mr: { hello: (n: string) => `नमस्कार ${n} भाऊ`, owed: 'एकूण बाकी', none: 'आत्ता काही बाकी नाही', overdue: (d: number) => `${d} दिवसांपासून बाकी`, tryTitle: 'तुम्ही सांगू शकता', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।' },
-  en: { hello: (n: string) => `Hello, ${n}`, owed: 'Total owed to you', none: 'Nothing pending right now', overdue: (d: number) => `unpaid for ${d} days`, tryTitle: 'Try saying', locked: 'This diary has a PIN. Start the call and say it.', fresh: 'New number. Start the call and you’ll be asked your name.' },
+  hi: { hello: (n: string) => `नमस्ते ${n} जी`, owed: 'कुल बाकी', none: 'अभी कुछ बाकी नहीं', overdue: (d: number) => `${d} दिन से बाकी`, tryTitle: 'आप बोल सकते हैं', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', shared: 'इस फ़ोन पर', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।' },
+  mr: { hello: (n: string) => `नमस्कार ${n} जी`, owed: 'एकूण बाकी', none: 'आत्ता काही बाकी नाही', overdue: (d: number) => `${d} दिवसांपासून बाकी`, tryTitle: 'तुम्ही सांगू शकता', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', shared: 'या फोनवर', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।' },
+  en: { hello: (n: string) => `Hello, ${n}`, owed: 'Total owed to you', none: 'Nothing pending right now', overdue: (d: number) => `unpaid for ${d} days`, tryTitle: 'Try saying', locked: 'This diary has a PIN. Start the call and say it.', shared: 'On this phone', fresh: 'New number. Start the call and you’ll be asked your name.' },
 } as const;
 
 /** Before the call: who's calling, what's owed, what's overdue, and what you can say. */
-export function Welcome({ session, phone, lang, onSay }: { session: SessionData | null; phone: string; lang: Lang; onSay: (t: string) => void }) {
+export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: SessionData | null; phone: string; lang: Lang; onSay: (t: string) => void; onSwitch?: (key: string) => void }) {
   const t = T[lang];
   const w = session?.worker;
   const name = w ? (lang === 'en' ? w.name : w.nameDeva ?? devaName(w.name)) : '';
@@ -63,7 +64,7 @@ export function Welcome({ session, phone, lang, onSay }: { session: SessionData 
           <div className="grid gap-5 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-end">
             <div>
               <p className="text-[26px] font-bold leading-tight tracking-tight">{t.hello(name)}</p>
-              <p className="tabular text-caption opacity-75">{w.phone}</p>
+              <p className="tabular text-caption opacity-75">{displayPhone(w.phone)}</p>
               {session.locked ? (
                 <p className="mt-4 flex items-center gap-2 rounded-md bg-black/15 px-3 py-2 text-body">
                   <Lock size={18} aria-hidden /> {t.locked}
@@ -103,6 +104,29 @@ export function Welcome({ session, phone, lang, onSay }: { session: SessionData 
           </div>
         )}
       </section>
+
+      {(session?.household?.length ?? 0) > 1 && (
+        <nav className="rise rise-1 flex flex-wrap items-center gap-2" aria-label={t.shared}>
+          <span className="flex items-center gap-1.5 text-label uppercase text-muted">
+            <Users size={14} aria-hidden /> {t.shared}
+          </span>
+          {session?.household.map((m) => {
+            const current = m.key === normalizePhone(phone);
+            return (
+              <button
+                key={m.key}
+                type="button"
+                aria-pressed={current}
+                onClick={() => !current && onSwitch?.(m.key)}
+                className={`press flex min-h-11 items-center gap-1.5 rounded-full px-4 font-semibold ${current ? 'bg-primary text-on-primary' : 'bg-surface shadow-card hover:text-primary'}`}
+              >
+                {lang === 'en' ? m.name : m.nameDeva ?? devaName(m.name)}
+                {m.hasPin && <Lock size={14} aria-label="PIN" />}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {late.length > 0 && (
         <section className="rise rise-1 flex items-start gap-3 rounded-lg bg-warning-soft px-4 py-3" aria-label="Overdue wages">

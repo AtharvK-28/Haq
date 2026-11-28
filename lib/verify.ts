@@ -13,7 +13,7 @@ export function parseCode(input: string): string | null {
 }
 
 export function maskPhone(phone: string): string {
-  const d = phone.replace(/\D/g, '');
+  const d = phone.split('#')[0].replace(/\D/g, '');
   return d.length < 4 ? '••••' : `+${d.slice(0, 2)} ••••• •${d.slice(-4)}`;
 }
 

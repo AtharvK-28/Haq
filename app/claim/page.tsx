@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { FolderOpen, ShieldCheck } from 'lucide-react';
@@ -103,7 +104,7 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
           <p className="text-label uppercase text-ink-muted">{t3(lang, 'श्रम कार्यालय / हेल्पलाइन के लिए', 'कामगार कार्यालय / हेल्पलाइनसाठी', 'For the labour office / helpline')}</p>
           <h1 className="text-h1">{t3(lang, 'बकाया मज़दूरी की दावा फ़ाइल', 'थकीत मजुरीची दावा फाइल', 'Claim file: unpaid wages')}</h1>
           <p className="mt-1 text-body">
-            {s.worker.name} · <span className="tabular">{s.worker.phone}</span> → {contractor.name}
+            {s.worker.name} · <span className="tabular">{displayPhone(s.worker.phone)}</span> → {contractor.name}
             {contractor.defaultSite ? ` (${contractor.defaultSite})` : ''}
           </p>
         </header>

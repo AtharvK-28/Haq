@@ -98,6 +98,16 @@ const SCENES: Scene[] = [
     ],
   },
   {
+    n: 12, hi: 'एक फ़ोन, दो लोग', en: 'One phone, two people',
+    what: 'Many couples share one phone. Meena says who she is and gets her own diary on Raju’s phone: her own entries, her own PIN, her own sealed record. Raju’s diary stays separate, and stays locked if he has a PIN. Switching back is just “मैं राजू बोल रहा हूँ”.',
+    then: 'Answer “haan” to make Meena’s diary, log her day, then switch back to Raju. The call screen shows everyone on the phone.',
+    actions: [
+      { kind: 'say', as: 'raju', text: 'मैं मीना बोल रही हूँ' },
+      { kind: 'say', text: 'aaj Mahesh ki Andheri site pe kaam kiya 500 tay 500 mile' },
+      { kind: 'say', text: 'मैं राजू बोल रहा हूँ' },
+    ],
+  },
+  {
     n: 10, hi: 'भाषा और थोड़ी ख़ुशी', en: 'Language, and a little joy',
     what: 'Switch language by voice mid-call, a daily line about a right, or the full list of what to say.',
     actions: [

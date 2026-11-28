@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { displayPhone } from '@/lib/phone';
 import { cookies, headers } from 'next/headers';
 import { BadgeCheck, CalendarDays, Hourglass } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
@@ -83,7 +84,7 @@ export default async function StatementPage({ searchParams }: { searchParams: { 
               {worker.name}
             </dd>
             <dt className="text-ink-muted">{t3(lang, 'फ़ोन', 'फोन', 'Phone')}</dt>
-            <dd className="tabular">{worker.phone}</dd>
+            <dd className="tabular">{displayPhone(worker.phone)}</dd>
             <dt className="text-ink-muted">{t3(lang, 'अवधि', 'कालावधी', 'Period')}</dt>
             <dd className="tabular">
               {day(wd.from, lang)} – {day(wd.to, lang)}

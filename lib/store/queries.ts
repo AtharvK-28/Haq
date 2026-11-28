@@ -1,6 +1,7 @@
 // Small helpers shared by API routes and server pages.
 
-import type { CallAsk, DB, Payday, Union, Worker } from '../types';
+import type { CallAsk, DB, HouseholdMember, Payday, Union, Worker } from '../types';
+import { basePhone, normalizePhone } from '../phone';
 import { crewAsks } from '../crew';
 import { paydaysFor } from '../payday';
 import { balances } from '../money';
@@ -10,11 +11,16 @@ import { collectiveAsks } from '../union';
 import { minWageFromEnv } from '../minwage';
 import { todayIST } from '../today';
 
-export function normalizePhone(phone: string | null | undefined): string {
-  const digits = (phone ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.length === 10) return `+91${digits}`;
-  return `+${digits}`;
+export { normalizePhone, basePhone, displayPhone, MAX_HOUSEHOLD } from '../phone';
+
+/** Everyone with a diary on this phone, the first person first. Names only: no data, no PIN hash. */
+export function householdOf(db: DB, phone: string): HouseholdMember[] {
+  const base = basePhone(phone);
+  if (!base) return [];
+  return db.workers
+    .filter((w) => basePhone(w.phone) === base)
+    .map((w) => ({ key: normalizePhone(w.phone), name: w.name, ...(w.nameDeva ? { nameDeva: w.nameDeva } : {}), hasPin: !!w.pinHash }))
+    .sort((a, b) => a.key.localeCompare(b.key));
 }
 
 /** Server-side worker record (includes the PIN hash: never send it to the browser). */
@@ -38,6 +44,8 @@ export interface SessionData {
   minWage: number;
   /** Contractor id → usual payday, learned from this worker's and consenting co-workers' payments. */
   paydays: Record<string, Payday>;
+  /** Everyone on this phone (names only, sent even when locked so another person can switch). */
+  household: HouseholdMember[];
 }
 
 const EMPTY = { contractors: [], entries: [], drafts: [], balances: { total: 0, byContractor: [] }, union: null, asks: [], paydays: {} };
@@ -46,9 +54,10 @@ const EMPTY = { contractors: [], entries: [], drafts: [], balances: { total: 0, 
 export function sessionFor(db: DB, phone: string, unlockToken?: string): SessionData {
   const raw = workerByPhone(db, phone);
   const minWage = minWageFromEnv(process.env).daily;
-  if (!raw) return { worker: null, locked: false, ...EMPTY, minWage };
+  const household = householdOf(db, phone);
+  if (!raw) return { worker: null, locked: false, ...EMPTY, minWage, household };
   const worker = publicWorker(raw);
-  if (!isUnlocked(raw, unlockToken)) return { worker, locked: true, ...EMPTY, minWage };
+  if (!isUnlocked(raw, unlockToken)) return { worker, locked: true, ...EMPTY, minWage, household };
   const contractors = db.contractors.filter((c) => c.workerId === raw.id);
   const entries = db.entries
     .filter((e) => e.workerId === raw.id)
@@ -56,7 +65,7 @@ export function sessionFor(db: DB, phone: string, unlockToken?: string): Session
   const drafts = db.drafts.filter((d) => d.workerId === raw.id);
   const union = db.unions?.find((u) => u.id === raw.unionId) ?? null;
   const asks = [...crewAsks(db, raw.id), ...witnessAsks(db, raw.id), ...collectiveAsks(db, raw, todayIST())];
-  return { worker, locked: false, contractors, entries, drafts, balances: balances(entries, contractors), union, asks, minWage, paydays: paydaysFor(db, raw) };
+  return { worker, locked: false, contractors, entries, drafts, balances: balances(entries, contractors), union, asks, minWage, paydays: paydaysFor(db, raw), household };
 }
 
 /** The worker for a request, only if this browser has unlocked them (PIN). */

@@ -12,7 +12,7 @@ import { initialState, reduce, expectationFor, isPinMode, SILENCE_END_S, SILENCE
 import { mutateDB, readDB } from './db';
 import { normalizePhone, sessionFor, workerByPhone } from './queries';
 import { checkPin, forgetWorker, issueToken, pinHash } from './auth';
-import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry } from './actions';
+import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry, addHousehold } from './actions';
 import { contractorReport, rateReport } from '../insights';
 import { spokenText } from '../speech/ttsText';
 import { todayIST } from '../today';
@@ -192,6 +192,25 @@ async function run(call: IvrCall, first: Effect[]): Promise<Out> {
           else escalate(db, w, e.contractorId, e.stage);
         });
         break;
+      case 'switchWorker':
+      case 'createHousehold': {
+        // Someone else on this phone: carry on the same call in their diary (their own PIN, if any).
+        let key: string | undefined = e.type === 'switchWorker' ? e.phone : undefined;
+        if (e.type === 'createHousehold') {
+          const made = await mutateDB((db) => addHousehold(db, call.phone, e.name, e.nameDeva, call.state.lang));
+          if (made !== 'full' && made !== 'unknown') key = made;
+        }
+        if (!key) break;
+        call.phone = key;
+        const s = sessionFor(await readDB(), key, undefined);
+        queue.push(
+          ...step(call, {
+            type: 'START', phone: key, today, lang: s.worker?.lang ?? call.state.lang, worker: s.worker, locked: s.locked,
+            contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays, household: s.household,
+          }),
+        );
+        break;
+      }
       default:
         // Records, letters, the note for home, the SMS sheet: screens a phone line can't show.
         // The spoken reply already says what was made; the worker can open it in the app.
@@ -230,7 +249,7 @@ export async function ivrStart(callSid: string, from: string): Promise<string> {
   calls.set(callSid, call);
   const effects = step(call, {
     type: 'START', phone, today: todayIST(), lang: s.worker?.lang, worker: s.worker, locked: s.locked,
-    contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays,
+    contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays, household: s.household,
   });
   const out = await run(call, effects);
   if (out.hangup) calls.delete(callSid);

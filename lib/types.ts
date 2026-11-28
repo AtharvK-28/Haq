@@ -2,6 +2,15 @@
 
 export type Lang = 'hi' | 'mr' | 'en';
 
+/** Someone on the same phone (a shared family phone): each has their own diary, PIN and record. */
+export interface HouseholdMember {
+  /** The identity key: the number, plus "#2".."#4" for the second to fourth person. */
+  key: string;
+  name: string;
+  nameDeva?: string;
+  hasPin?: boolean;
+}
+
 export interface Worker {
   id: string;
   phone: string;
@@ -206,6 +215,8 @@ export type Intent =
   | 'AGREEMENT'
   | 'YEAR_REVIEW'
   | 'RECONCILE'
+  /** "Main Sunita bol rahi hoon": someone else on a shared phone. */
+  | 'SWITCH_PERSON'
   | 'ASK_PAYDAY'
   | 'UNKNOWN';
 
@@ -224,6 +235,8 @@ export interface ContractorMatch {
 }
 
 export interface ParseFields {
+  /** SWITCH_PERSON: a "bol rahi hoon" introduction, which may make a new diary. */
+  introStrong?: boolean;
   date?: string;
   contractor?: string;
   site?: string;

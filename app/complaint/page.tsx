@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { FileSignature } from 'lucide-react';
@@ -118,7 +119,7 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="text-body-lg font-semibold">{letter.applicant}</p>
-            <p className="tabular text-body">{s.worker.phone}</p>
+            <p className="tabular text-body">{displayPhone(s.worker.phone)}</p>
           </div>
           <div className="flex flex-col items-start sm:items-end">
             <div className="h-20 w-48 rounded-sm border border-paper-line" aria-hidden />

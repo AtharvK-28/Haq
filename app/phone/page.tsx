@@ -27,8 +27,8 @@ function keyHint(key: string, mode: 'confirm' | 'digits' | 'pin' | 'menu'): stri
  * yes/no and digits). Here the browser stands in for the phone line.
  */
 export default function FeaturePhonePage() {
-  const { phone, lang, setLang } = useSettings();
-  const call = useCall(phone, lang, setLang);
+  const { phone, lang, setLang, setPhone } = useSettings();
+  const call = useCall(phone, lang, setLang, setPhone);
   const [buffer, setBuffer] = useState('');
   const expect = expectationFor(call.dialog);
   const mode: 'confirm' | 'digits' | 'pin' | 'menu' = isPinMode(call.dialog)
