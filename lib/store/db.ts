@@ -32,7 +32,7 @@ async function load(): Promise<DB> {
     const db = JSON.parse(raw) as Partial<DB>;
     return migrate({
       workers: db.workers ?? [], contractors: db.contractors ?? [], entries: db.entries ?? [], drafts: db.drafts ?? [], unions: db.unions ?? [],
-      witnesses: db.witnesses ?? [], pledges: db.pledges ?? [], anchors: db.anchors ?? [], crew: db.crew ?? [],
+      witnesses: db.witnesses ?? [], pledges: db.pledges ?? [], anchors: db.anchors ?? [], crew: db.crew ?? [], links: db.links ?? [],
     });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;

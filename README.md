@@ -166,6 +166,7 @@ These use what no one else has: many workers' sealed wage records, in one place,
 | 🏦 on the call screen, "bank ka SMS aaya", or **Share → Mazdoori Hisaab** from the SMS app (installed app) | **"Paisa aaya" from the bank SMS.** The worker pastes or shares a credit SMS; the app reads the amount, date, sender and UPI/bank reference on the phone, matches the contractor, and reads it back: "Bank SMS se: aaj, Ramesh thekedaar se 500 mile… Sahi hai?". Saved on "haan" as a **bank-backed** payment (sealed, shown as "Payment · bank SMS"); the same SMS can't be added twice; debits and OTPs are ignored; an unknown sender is asked about. More than what's owed is read as "yeh baaki se ₹900 zyada hai", never a negative balance. The demo sample says "Demo Bank" (no real bank is imitated). |
 | `/union/report` (button on the union console) | **Monthly naka report**: work days, earned, received, still held back (with the trend vs last month), days below the legal minimum and the shortfall, broken promises, disputed cuts, injuries, no-work days, bank-backed payments; by contractor and by naka. Counts and money only, across members who share; no names. Printable and shareable for a union meeting, a labour office or the press. |
 | `/api/ivr/voice`, `/api/ivr/gather` | **The phone line** (Twilio-compatible webhook). The same conversation over an ordinary call: replies as `<Say>` in hi-IN / mr-IN / en-IN, the worker answers by voice or keys (1 = haan, 2 = nahi, 9 = phir se, 0 = madad, digits for amounts and the PIN). Every save, PIN check and co-worker request runs on the server through the same code as the app. Closed by default: set `TWILIO_AUTH_TOKEN` (requests are signature-checked; `IVR_PUBLIC_URL` if behind a proxy) and point the number's voice webhook at `/api/ivr/voice`. Optional `IVR_VOICE_HI` / `_MR` / `_EN` pick provider voices. Tested with simulated webhook calls; **not yet tried on a real phone number**. |
+| Telegram: share your number, then type | **The Telegram line** (`/api/telegram`). The same conversation in a chat: type "aaj Ramesh ki site pe kaam kiya 650 tay 200 mile", get the read-back with हाँ / नहीं buttons, and the day is sealed only after "हाँ". Replies come in Devanagari with the Roman line under it. The chat is linked by Telegram's "share my number" button, and only the sender's own, Telegram-verified number is accepted; `/unlink` removes it. PINs (typed), the household switch and every other feature work as on a call. Group chats are ignored; voice notes get a "please type" reply. Replies go back in the webhook response, so the server never calls Telegram. Closed by default. Free to run; it needs a smartphone, so the phone line above stays the way in for keypad phones. |
 
 ### A little joy
 
@@ -277,11 +278,22 @@ Copy `.env.example` to `.env` to enable upgrades. Without it, the call screen sh
 | `UNION_ACCESS_CODE` | Access code for the union console. When unset, the demo code `SANGH-2026` is used and shown on the sign-in screen. |
 | `TTS_URL` | Where the Piper voice service runs (`http://tts:5000` in Docker). Unset = browser voices only. |
 | `TWILIO_AUTH_TOKEN` | Opens the phone line (`/api/ivr/*`) and checks every request's signature. Unset = the line is closed. |
+| `TELEGRAM_WEBHOOK_SECRET` | Opens the Telegram line (`/api/telegram`): Telegram sends it in the `X-Telegram-Bot-Api-Secret-Token` header. 16+ random characters. Unset = closed. |
+| `TELEGRAM_BOT_TOKEN` | From @BotFather. Not used by the app itself: only by `npm run telegram` (local long polling, no public URL needed) or when you call `setWebhook` with `secret_token`. Keep it in `.env`; never commit it. |
 | `IVR_PUBLIC_URL`, `IVR_VOICE_HI` / `_MR` / `_EN` | The public base URL Twilio calls (for signature checks behind a proxy), and provider voice names. |
 | `MIN_WAGE_DAILY` | Legal minimum day wage (₹) from the current state notification. Default 864 (unverified; see above). |
 | `OTS_CALENDAR` | OpenTimestamps calendar for `/ledger` stamping (default `https://a.pool.opentimestamps.org`). |
 | `TTS_VOICE_HI`, `TTS_VOICE_MR`, `TTS_SPEAKER_MR` | Set on the `tts` service to pick other Piper voices, or one of the 9 Marathi speakers (0–8). |
 | `DATA_DIR` | Where `db.json` and audio live (default `./data`, `/app/data` in Docker). |
+
+### Try the Telegram line (free, about 5 minutes)
+
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token it gives you.
+2. In `.env`: `TELEGRAM_BOT_TOKEN=<that token>` and `TELEGRAM_WEBHOOK_SECRET=<16+ random characters>`.
+3. Run the app (`npm run dev` or Docker), then in another terminal: `npm run telegram` (reads the same `.env` values from your shell; no public URL needed).
+4. Open your bot in Telegram, tap **Start**, then **📱 मेरा नंबर भेजिए**, and type a day of work.
+
+For a deployed server instead of polling: `https://api.telegram.org/bot<token>/setWebhook?url=https://<your-host>/api/telegram&secret_token=<secret>`.
 
 ## Voice credits and licences
 

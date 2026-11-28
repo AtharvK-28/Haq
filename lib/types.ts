@@ -188,6 +188,8 @@ export interface DB {
   crew?: CrewRequest[];
   pledges?: Pledge[];
   anchors?: Anchor[];
+  /** Chats linked to a number (the Telegram line). Only the sender's own, Telegram-verified number. */
+  links?: Array<{ channel: 'telegram'; id: string; phone: string; at: string }>;
 }
 
 export type Intent =

@@ -10,7 +10,8 @@
     "start": "node .next/standalone/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "next lint"
+    "lint": "next lint",
+    "telegram": "node scripts/telegram-poll.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

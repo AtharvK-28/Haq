@@ -18,7 +18,8 @@ import { spokenText } from '../speech/ttsText';
 import { todayIST } from '../today';
 import type { Lang } from '../types';
 
-interface IvrCall {
+/** One conversation held on the server (a phone call, or a chat on the text line). */
+export interface IvrCall {
   state: DialogState;
   phone: string;
   token?: string;
@@ -61,20 +62,21 @@ export function verifyRequest(url: string, params: Record<string, string>, signa
 
 // ───────── running a turn ─────────
 
-interface Out {
-  says: Array<{ text: string; lang: Lang }>;
+export interface Out {
+  /** text: what is spoken (Devanagari, or English); roman: the same line in Roman letters. */
+  says: Array<{ text: string; roman: string; lang: Lang }>;
   listen: boolean;
   hangup: boolean;
 }
 
-function step(call: IvrCall, ev: DialogEvent): Effect[] {
+export function step(call: IvrCall, ev: DialogEvent): Effect[] {
   const s = reduce(call.state, ev);
   call.state = s.state;
   return s.effects;
 }
 
 /** Carry out effects on the server; events they produce (reports, unlock) are fed back in. */
-async function run(call: IvrCall, first: Effect[]): Promise<Out> {
+export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
   const out: Out = { says: [], listen: false, hangup: false };
   const queue = [...first];
   const today = todayIST();
@@ -83,7 +85,7 @@ async function run(call: IvrCall, first: Effect[]): Promise<Out> {
     const more = (ev: DialogEvent) => queue.push(...step(call, ev));
     switch (e.type) {
       case 'speak':
-        out.says.push({ text: e.lang === 'en' ? e.text.roman : e.text.deva, lang: e.lang });
+        out.says.push({ text: e.lang === 'en' ? e.text.roman : e.text.deva, roman: e.text.roman, lang: e.lang });
         break;
       case 'listen':
         out.listen = true;
@@ -239,19 +241,23 @@ function sweep(): void {
   for (const [sid, c] of calls) if (now - c.updated > CALL_TTL_MS) calls.delete(sid);
 }
 
-/** A new call: who is calling, PIN if they have one, then the usual greeting. */
-export async function ivrStart(callSid: string, from: string): Promise<string> {
-  sweep();
-  const phone = normalizePhone(from);
+/** Start a server-side conversation for a phone: who it is, PIN if they have one, then the greeting. */
+export async function startCall(phone: string): Promise<{ call: IvrCall; out: Out }> {
   const db = await readDB();
   const s = sessionFor(db, phone, undefined);
   const call: IvrCall = { state: initialState(), phone, silences: 0, updated: Date.now() };
-  calls.set(callSid, call);
   const effects = step(call, {
     type: 'START', phone, today: todayIST(), lang: s.worker?.lang, worker: s.worker, locked: s.locked,
     contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays, household: s.household,
   });
-  const out = await run(call, effects);
+  return { call, out: await run(call, effects) };
+}
+
+/** A new call: who is calling, PIN if they have one, then the usual greeting. */
+export async function ivrStart(callSid: string, from: string): Promise<string> {
+  sweep();
+  const { call, out } = await startCall(normalizePhone(from));
+  calls.set(callSid, call);
   if (out.hangup) calls.delete(callSid);
   return twiml(call, out);
 }
