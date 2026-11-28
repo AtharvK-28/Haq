@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PaperChooser } from '@/components/PaperChooser';
 import { WhoBadge } from '@/components/WhoBadge';
 import { whoName } from '@/lib/who';
 import type { Metadata } from 'next';
@@ -99,16 +100,6 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
               </span>
               <ArrowRight size={20} className="text-muted" aria-hidden />
             </Link>
-            <Link href="/ledger" className="press flex items-center gap-4 rounded-xl bg-surface p-5 shadow-card hover:shadow-lift">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-info-soft text-info">
-                <Landmark size={24} aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-body-lg font-semibold">{t3(lang, 'सार्वजनिक मुहर', 'सार्वजनिक शिक्का', 'Public ledger')}</span>
-                <span className="block text-caption text-muted">{t3(lang, 'हर रात की छाप: रिकॉर्ड बाद में नहीं बदला जा सकता', 'दररोजचा ठसा: रेकॉर्ड नंतर बदलता येत नाही', 'A nightly fingerprint: records can’t be back-dated')}</span>
-              </span>
-              <ArrowRight size={20} className="text-muted" aria-hidden />
-            </Link>
             <Link href="/poster" className="press flex items-center gap-4 rounded-xl bg-surface p-5 shadow-card hover:shadow-lift md:col-span-2">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
                 <Megaphone size={24} aria-hidden />
@@ -135,30 +126,17 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
                       {b.balance > 0 ? `${formatINR(b.balance)} ${t3(lang, 'बाकी', 'बाकी', 'owed')}` : `✓ ${t3(lang, 'सब चुकता', 'सगळं चुकतं', 'All paid')}`}
                     </p>
                   </div>
-                  <div className="mt-auto grid gap-2">
-                    <Link href={`/record?contractor=${b.id}`} className="press flex min-h-12 items-center gap-2 rounded-md bg-surface-2 px-4 font-semibold hover:text-primary">
-                      <FileText size={18} aria-hidden /> {t3(lang, 'रिकॉर्ड', 'रेकॉर्ड', 'Record')}
-                      <ArrowRight size={16} className="ml-auto text-muted" aria-hidden />
-                    </Link>
-                    {b.balance > 0 ? (
-                      <Link href={`/complaint?contractor=${b.id}`} className="press flex min-h-12 items-center gap-2 rounded-md bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">
-                        <FileSignature size={18} aria-hidden /> {t3(lang, 'शिकायत पत्र', 'तक्रार अर्ज', 'Complaint letter')}
-                        <ArrowRight size={16} className="ml-auto" aria-hidden />
-                      </Link>
-                    ) : null}
-                    {b.balance > 0 ? (
-                      <Link href={`/claim?contractor=${b.id}`} className="press flex min-h-12 items-center gap-2 rounded-md bg-surface-2 px-4 font-semibold hover:text-primary">
-                        <FolderOpen size={18} aria-hidden /> {t3(lang, 'लेबर ऑफ़िस की फ़ाइल', 'कामगार कार्यालयाची फाइल', 'Labour-office file')}
-                        <ArrowRight size={16} className="ml-auto text-muted" aria-hidden />
-                      </Link>
-                    ) : (
-                      <p className="px-1 text-caption text-muted">{t3(lang, 'कुछ बाकी नहीं, शिकायत की ज़रूरत नहीं।', 'काही बाकी नाही, तक्रारीची गरज नाही.', 'Nothing owed, so no complaint is needed.')}</p>
-                    )}
+                  <div className="mt-auto">
+                    <PaperChooser contractorId={b.id} owed={b.balance} lang={lang} />
                   </div>
                 </article>
               );
             })}
           </section>
+
+          <Link href="/ledger" className="self-center text-caption text-muted underline underline-offset-4 hover:text-text">
+            {t3(lang, 'सार्वजनिक मुहर: रिकॉर्ड बाद में नहीं बदला जा सकता', 'सार्वजनिक शिक्का: रेकॉर्ड नंतर बदलता येत नाही', 'Public ledger: records can’t be back-dated')}
+          </Link>
         </>
       )}
     </PageBody>

@@ -6,6 +6,7 @@ import { WhoBadge } from './WhoBadge';
 import { PhotoButton } from './PhotoButton';
 import { AudioButton } from './SpeakButton';
 import { hear } from './TapToHear';
+import { Overlay } from './Overlay';
 import type { Bilingual } from '@/lib/dialog/replies';
 import type { Contractor, Entry, Lang } from '@/lib/types';
 
@@ -108,7 +109,11 @@ export function EntryList({ groups, contractors, lang }: { groups: Array<{ label
           </ul>
         </div>
       ))}
-      {open && <EntrySheet row={open} lang={lang} contractors={contractors} onClose={() => setOpen(null)} />}
+      {open && (
+        <Overlay>
+          <EntrySheet row={open} lang={lang} contractors={contractors} onClose={() => setOpen(null)} />
+        </Overlay>
+      )}
     </>
   );
 }
