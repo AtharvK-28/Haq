@@ -18,6 +18,9 @@ export interface Letter {
   lang: Lang;
   to: string;
   recipientHint: string;
+  /** "Builder / company that owns the site (principal employer):", with a blank to fill in by hand. */
+  principalLabel: string;
+  principalHint: string;
   subject: string;
   salutation: string;
   paragraphs: string[];
@@ -131,18 +134,24 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
   // Code on Wages, 2019 (in force since 21 November 2025), s. 17(1)(i): a worker engaged on a daily
   // basis is to be paid "at the end of the shift". Said only when something is actually held back.
   const late = owed > 0 && oldestDays > 0;
+  // OSH Code, 2020: when a contractor does not pay, the principal employer (the builder or company
+  // whose site it is) must, and recovers it from the contractor. Helpline counsellors need that name.
+  const owes = owed > 0;
 
   if (lang === 'en') {
     return {
       ...base,
       to: 'To,',
       recipientHint: 'Union / Labour office / India Labourline (write the name and address)',
+      principalLabel: 'Builder / company that owns the site (principal employer):',
+      principalHint: 'write the name, if known',
       subject: 'Subject: Complaint about unpaid wages',
       salutation: 'Sir / Madam,',
       paragraphs: [
         `I, ${v.name} (phone ${v.phone}), am a daily-wage worker. I worked for contractor ${v.contractor} at the ${v.site} site for ${v.days} days between ${v.from} and ${v.to}.`,
         `At the agreed wage I earned ${v.earned} in total, of which I have received only ${v.received}. ${v.owed} is still unpaid, and the oldest amount has been due for ${v.age} days.`,
         ...notes,
+        ...(owes ? ['If the contractor does not pay, the law (Occupational Safety, Health and Working Conditions Code, 2020) makes the principal employer, the builder or company whose site it is, responsible for the wages. Their name is written below.'] : []),
         ...(late ? [`Under the Code on Wages, 2019 (section 17), a worker engaged on a daily basis is to be paid at the end of the shift. My wages have been held back for ${v.age} days.`] : []),
         `The day-by-day account is below. I recorded and confirmed each entry by voice at the time, and every entry is sealed in a tamper-evident record (verification code ${v.code}).`,
         `I request your help in getting my unpaid wages of ${v.owed} from the contractor.`,
@@ -161,12 +170,15 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
       ...base,
       to: 'प्रति,',
       recipientHint: 'युनियन / कामगार कार्यालय / इंडिया लेबरलाइन (नाव आणि पत्ता लिहा)',
+      principalLabel: 'साइटचे बिल्डर / कंपनी (मुख्य नियोक्ता):',
+      principalHint: 'माहीत असल्यास नाव लिहा',
       subject: 'विषय: थकीत मजुरी मिळण्याबाबत तक्रार',
       salutation: 'महोदय / महोदया,',
       paragraphs: [
         `मी, ${v.name} (फोन ${v.phone}), रोजंदारी मजूर आहे. मी ठेकेदार ${v.contractor} यांच्याकडे ${v.site} साइटवर ${v.from} ते ${v.to} या काळात ${v.days} दिवस काम केले.`,
         `ठरलेल्या मजुरीनुसार एकूण ${v.earned} होतात, त्यापैकी मला फक्त ${v.received} मिळाले आहेत. ${v.owed} अजूनही बाकी आहेत, आणि सर्वात जुनी थकबाकी ${v.age} दिवसांपासून आहे.`,
         ...notes,
+        ...(owes ? ['ठेकेदाराने पैसे दिले नाहीत, तर कायद्यानुसार (व्यावसायिक सुरक्षा, आरोग्य व कामाच्या स्थितीबाबत संहिता, 2020 / OSH Code) मजुरी देण्याची जबाबदारी मुख्य नियोक्त्याची, म्हणजे ज्याची साइट आहे त्या बिल्डर किंवा कंपनीची आहे. त्यांचं नाव खाली लिहिलं आहे.'] : []),
         ...(late ? [`वेतन संहिता, 2019 (Code on Wages), कलम 17 नुसार रोजंदारी मजुराची मजुरी शिफ्ट संपताच द्यायला हवी. माझी मजुरी ${v.age} दिवसांपासून थकली आहे.`] : []),
         `खाली प्रत्येक दिवसाचा हिशोब दिला आहे. या नोंदी मी त्याच वेळी माझ्या आवाजात नोंदवल्या आणि पुष्टी केल्या, आणि प्रत्येक नोंद सील केलेली आहे (पडताळणी कोड ${v.code}).`,
         `ठेकेदाराकडून माझी थकीत मजुरी ${v.owed} मिळवून देण्यासाठी मदत करावी, ही विनंती.`,
@@ -184,12 +196,15 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
     ...base,
     to: 'सेवा में,',
     recipientHint: 'यूनियन / श्रम कार्यालय / इंडिया लेबरलाइन (नाम और पता लिखें)',
+    principalLabel: 'साइट का बिल्डर / कंपनी (प्रधान नियोक्ता):',
+    principalHint: 'पता हो तो नाम लिखें',
     subject: 'विषय: बकाया मज़दूरी के भुगतान के लिए शिकायत',
     salutation: 'महोदय / महोदया,',
     paragraphs: [
       `मैं, ${v.name} (फ़ोन ${v.phone}), दिहाड़ी मज़दूर हूँ। मैंने ठेकेदार ${v.contractor} के यहाँ ${v.site} साइट पर ${v.from} से ${v.to} के बीच ${v.days} दिन काम किया।`,
       `तय मज़दूरी के हिसाब से कुल ${v.earned} बनते थे, जिनमें से मुझे सिर्फ़ ${v.received} मिले हैं। ${v.owed} अभी भी बाकी हैं, और सबसे पुराना बकाया ${v.age} दिन से है।`,
       ...notes,
+      ...(owes ? ['ठेकेदार पैसा न दे, तो क़ानून (व्यावसायिक सुरक्षा, स्वास्थ्य और कार्य दशा संहिता, 2020 / OSH Code) के अनुसार मज़दूरी की ज़िम्मेदारी प्रधान नियोक्ता की है, यानी जिसकी साइट है उस बिल्डर या कंपनी की। उनका नाम नीचे लिखा है।'] : []),
       ...(late ? [`मज़दूरी संहिता, 2019 (Code on Wages) की धारा 17 के अनुसार दिहाड़ी मज़दूर की मज़दूरी शिफ़्ट ख़त्म होते ही दी जानी चाहिए। मेरी मज़दूरी ${v.age} दिन से रुकी हुई है।`] : []),
       `नीचे हर दिन का हिसाब दिया गया है। ये एंट्री मैंने उसी समय अपनी आवाज़ से दर्ज और पुष्टि की थीं, और हर एंट्री सील की गई है (सत्यापन कोड ${v.code})।`,
       `आपसे निवेदन है कि ठेकेदार से मेरी बकाया मज़दूरी ${v.owed} दिलवाने में मदद करें।`,

@@ -109,6 +109,16 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
             {s.worker.name} · <span className="tabular">{displayPhone(s.worker.phone)}</span> → {contractor.name}
             {contractor.defaultSite ? ` (${contractor.defaultSite})` : ''}
           </p>
+          <p className="mt-3 text-body font-semibold">{letter.principalLabel}</p>
+          <div
+            contentEditable
+            suppressContentEditableWarning
+            role="textbox"
+            aria-label={letter.principalLabel}
+            className="mt-1 min-h-[2em] whitespace-pre-wrap rounded-sm border border-dashed border-paper-line bg-paper px-2 py-1 text-body text-ink-muted outline-none focus:border-primary print:px-0"
+          >
+            {letter.principalHint}
+          </div>
         </header>
 
         <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
