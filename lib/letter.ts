@@ -54,7 +54,7 @@ function noteSentences(mine: Entry[], lang: Lang): string[] {
   const pact = pacts.at(-1);
   // Full days paid at less than the agreed rate, after the agreement.
   const under = pact?.rate
-    ? mine.filter((e) => e.kind === 'work' && !e.half && e.date >= pact.date && e.agreed - (e.overtime ?? 0) > 0 && e.agreed - (e.overtime ?? 0) < (pact.rate ?? 0)).length
+    ? mine.filter((e) => e.kind === 'work' && !e.half && !e.pieceQty && e.date >= pact.date && e.agreed - (e.overtime ?? 0) > 0 && e.agreed - (e.overtime ?? 0) < (pact.rate ?? 0)).length
     : 0;
   const broken = mine.filter((e) => e.kind === 'broken');
   const cuts = mine.filter((e) => e.kind === 'deduction');

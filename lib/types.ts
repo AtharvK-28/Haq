@@ -152,6 +152,10 @@ export interface Entry {
   overtime?: number;
   /** work: overtime hours, if said. */
   hours?: number;
+  /** work paid by the piece: how much was done, in what unit, at what rate (agreed = qty × rate). */
+  pieceQty?: number;
+  pieceUnit?: 'sqft' | 'rft';
+  pieceRate?: number;
   /** complaint: filed, a hearing date (in dueDate), or closed. */
   stage?: ComplaintStage;
   /** complaint: where it was handed in. */
@@ -305,6 +309,10 @@ export interface ParseFields {
   half?: boolean;
   overtime?: number;
   hours?: number;
+  /** LOG_WORK by the piece: "200 square foot, 15 rupaye foot". */
+  pieceQty?: number;
+  pieceUnit?: 'sqft' | 'rft';
+  pieceRate?: number;
   /** PROMISE: when they said they would pay. DEDUCTION / PROMISE: amount. */
   dueDate?: string;
   amount?: number;

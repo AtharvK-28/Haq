@@ -33,6 +33,12 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
   if (entry.stage !== undefined && !['filed', 'hearing', 'closed'].includes(entry.stage)) return 'unknown complaint stage';
   if (entry.office !== undefined && !['labour', 'union', 'police', 'helpline'].includes(entry.office)) return 'unknown office';
   if (entry.bankRef !== undefined && !/^[A-Za-z0-9]{6,40}$/.test(entry.bankRef)) return 'bankRef must be 6–40 letters or digits';
+  // By the piece: a measure (150.5 sq ft is fine), its unit, and a rate in rupees.
+  const measure = (n: unknown, max: number) => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= max;
+  if (entry.pieceQty !== undefined && !measure(entry.pieceQty, 100_000)) return 'pieceQty must be a positive measure';
+  if (entry.pieceRate !== undefined && !measure(entry.pieceRate, 10_000)) return 'pieceRate must be a positive rate';
+  if (entry.pieceUnit !== undefined && entry.pieceUnit !== 'sqft' && entry.pieceUnit !== 'rft') return 'unknown piece unit';
+  if ((entry.pieceRate !== undefined || entry.pieceUnit !== undefined) && entry.pieceQty === undefined) return 'a piece rate needs its measure';
   return undefined;
 }
 

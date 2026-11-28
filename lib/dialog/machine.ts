@@ -83,6 +83,10 @@ export interface Draft {
   half?: boolean;
   overtime?: number;
   hours?: number;
+  /** Work by the piece: the measure, its unit and the rate ("200 sq ft at ₹15"). */
+  pieceQty?: number;
+  pieceUnit?: 'sqft' | 'rft';
+  pieceRate?: number;
   /** Promise / deduction. */
   amount?: number;
   dueDate?: string;
@@ -382,6 +386,12 @@ function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
     if (f.half) next.half = true;
     if (f.overtime !== undefined) next.overtime = f.overtime;
     if (f.hours !== undefined) next.hours = f.hours;
+    if (f.pieceQty !== undefined && f.pieceUnit) {
+      next.pieceQty = f.pieceQty;
+      next.pieceUnit = f.pieceUnit;
+      if (f.pieceRate !== undefined) next.pieceRate = f.pieceRate;
+      else delete next.pieceRate;
+    }
     if (f.crew?.length) next.crew = f.crew;
   }
   if (next.kind === 'agreement') {
@@ -410,8 +420,13 @@ function applyCorrection(state: DialogState, d: Draft, c: NonNullable<ParseField
   const field: CorrectableField = c.field;
   const note = d.kind === 'promise' || d.kind === 'deduction';
   if ((field === 'agreed' || field === 'paid') && typeof c.to === 'number' && note) next.amount = c.to;
-  else if (field === 'agreed' && typeof c.to === 'number') next.agreed = c.to;
-  else if (field === 'paid' && typeof c.to === 'number') next.paid = c.to;
+  else if (field === 'agreed' && typeof c.to === 'number') {
+    next.agreed = c.to;
+    // The measure × rate no longer gives this wage
+    delete next.pieceQty;
+    delete next.pieceUnit;
+    delete next.pieceRate;
+  } else if (field === 'paid' && typeof c.to === 'number') next.paid = c.to;
   else if (field === 'site') {
     next.site = String(c.to);
     next.siteDeva = undefined;
@@ -422,7 +437,7 @@ function applyCorrection(state: DialogState, d: Draft, c: NonNullable<ParseField
 
 /** The worker's usual day wage (for this contractor if known), from full days already saved. */
 function usualWage(state: DialogState, contractorId: string | undefined): number | undefined {
-  const full = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.half && !e.overtime);
+  const full = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.half && !e.overtime && !e.pieceQty);
   const mine = full.filter((e) => e.contractorId === contractorId);
   return median((mine.length ? mine : full).map((e) => e.agreed));
 }
@@ -443,13 +458,15 @@ export function sanityIssue(state: DialogState, d: Draft): Effect | null {
   const agreed = formatNum(d.agreed);
   if (d.paid > total) return say(state, 'suspiciousPaid', { agreed: formatNum(total), paid: formatNum(d.paid) });
   // "Tay 650 tha, aaj 600 kyun?": a full day at a different wage from the pakki baat.
+  // By the piece, the wage is the measure × rate: no day rate to compare it with.
+  const piece = d.pieceRate !== undefined;
   const pact = agreementFor(state.entries, d.contractorId, d.date);
-  if (pact?.rate && !d.half && d.agreed > 0 && d.agreed !== pact.rate) {
+  if (pact?.rate && !piece && !d.half && d.agreed > 0 && d.agreed !== pact.rate) {
     return say(state, 'agreementMismatch', { date: dateVar(state, pact.date), rate: formatNum(pact.rate), agreed });
   }
-  const past = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0).map((e) => e.agreed);
+  const past = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.pieceQty).map((e) => e.agreed);
   const med = median(past);
-  if (d.agreed > 5000 || (med !== undefined && d.agreed > 3 * med)) return say(state, 'suspiciousHigh', { agreed });
+  if (!piece && (d.agreed > 5000 || (med !== undefined && d.agreed > 3 * med))) return say(state, 'suspiciousHigh', { agreed });
   // Overtime on its own ("2 ghante overtime, 150") has no day wage.
   if (d.agreed < 50 && !(d.agreed === 0 && ot > 0)) return say(state, 'suspiciousLow', { agreed });
   return null;
@@ -508,7 +525,7 @@ function readBack(state: DialogState, d: Draft): Effect {
   }
   const agreed = d.agreed ?? 0;
   const ot = d.overtime ?? 0;
-  const extra = workExtra(lang, { half: d.half, overtime: d.overtime, hours: d.hours });
+  const extra = workExtra(lang, { half: d.half, overtime: d.overtime, hours: d.hours, pieceQty: d.pieceQty, pieceUnit: d.pieceUnit, pieceRate: d.pieceRate });
   const n = daysOf(d);
   if (n > 1) {
     return say(state, 'confirmWorkMulti', {
@@ -617,6 +634,11 @@ function extras(d: Draft): Partial<Entry> {
     if (d.half) out.half = true;
     if (d.overtime !== undefined) out.overtime = d.overtime;
     if (d.hours !== undefined) out.hours = d.hours;
+    if (d.pieceQty !== undefined && d.pieceUnit) {
+      out.pieceQty = d.pieceQty;
+      out.pieceUnit = d.pieceUnit;
+      if (d.pieceRate !== undefined) out.pieceRate = d.pieceRate;
+    }
   }
   if ((d.kind === 'promise' || d.kind === 'deduction') && d.amount !== undefined) out.amount = d.amount;
   if (d.kind === 'promise' && d.dueDate) out.dueDate = d.dueDate;
@@ -670,6 +692,11 @@ export function entryToDraft(state: DialogState, e: Entry): Draft {
   if (e.half) d.half = true;
   if (e.overtime !== undefined) d.overtime = e.overtime;
   if (e.hours !== undefined) d.hours = e.hours;
+  if (e.pieceQty !== undefined && e.pieceUnit) {
+    d.pieceQty = e.pieceQty;
+    d.pieceUnit = e.pieceUnit;
+    if (e.pieceRate !== undefined) d.pieceRate = e.pieceRate;
+  }
   if (e.amount !== undefined) d.amount = e.amount;
   if (e.dueDate) d.dueDate = e.dueDate;
   if (kind === 'agreement') {
@@ -1899,6 +1926,9 @@ function confirmFix(state: DialogState, p: ParseResult, text: string, now: strin
   if (fix.field === 'agreed') {
     delete fixed.overtime;
     delete fixed.hours;
+    delete fixed.pieceQty;
+    delete fixed.pieceUnit;
+    delete fixed.pieceRate;
   }
   const entries = [...state.entries, v, fixed];
   const s: DialogState = { ...done, entries };
@@ -2138,8 +2168,10 @@ function save(state: DialogState, d: Draft, now: string): Step {
     };
     if (d.site) e.site = d.site;
     // Overtime is recorded on the day it was earned (the last one).
-    const { overtime, hours, ...rest } = extra;
+    const { overtime, hours, pieceQty, pieceUnit, pieceRate, ...rest } = extra;
     Object.assign(e, rest);
+    // A measure belongs to one day's entry; over several days it stays in the transcript only.
+    if (all.length === 1 && pieceQty !== undefined && pieceUnit) Object.assign(e, { pieceQty, pieceUnit, ...(pieceRate !== undefined ? { pieceRate } : {}) });
     if (isLast && overtime !== undefined) e.overtime = overtime;
     if (isLast && hours !== undefined) e.hours = hours;
     return e;

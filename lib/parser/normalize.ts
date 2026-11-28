@@ -15,7 +15,8 @@ export type Keyword =
   | 'PROMISE' | 'WEEKDAY' | 'TOMORROW' | 'NEXT' | 'TAREEKH' | 'ADVANCE' | 'DEDUCT' | 'INJURY'
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
-  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW';
+  | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW'
+  | 'SQFT' | 'RFT' | 'PER';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -150,6 +151,11 @@ kw('HELP', 'मदद madad मदत madat help');
 kw('HALF', 'आधा आधे adha aadha aadhe अर्धा ardha half');
 kw('OVERTIME', 'ओवरटाइम ओव्हरटाइम overtime एक्स्ट्रा extra');
 kw('HOURS', 'घंटे घंटा ghante ghanta तास taas tas hours hour');
+// Piece rate (tiling, plaster, painting): "200 square foot, 15 rupaye foot". A bare "foot" is area,
+// as it is said on site; running foot is said in full. Multi-word units are collapsed below.
+kw('SQFT', 'sqft ft फुट फूट फीट foot feet fut phoot फुटाला futala');
+kw('RFT', 'rft');
+kw('PER', 'per प्रति prati');
 
 kw('NO', 'didn didnt');
 
@@ -213,6 +219,8 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\bhow many\b/g, 'kitna'],
   [/\bkya kya kar sakte ho\b|\bkya kar sakte ho\b|क्या क्या कर सकते हो|क्या कर सकते हो|काय काय करू शकता|काय करू शकता|\bwhat can you do\b/g, 'madad'],
   [/\bper day\b|\ba day\b|\beach day\b|\bevery day\b/g, 'roz'],
+  [/\brunning (foot|feet|fut|phoot)\b|\br\.?\s?ft\b|रनिंग (फुट|फूट|फीट)/g, 'rft'],
+  [/\bsq\.?\s?(ft|feet|foot)\b|\bsquare (foot|feet|fit|fut|phoot)\b|स्क्वेयर (फुट|फूट|फीट)|स्क्वायर (फुट|फूट|फीट)|स्क्वेअर (फुट|फूट|फीट)|स्क्वेर (फुट|फूट|फीट)|चौरस (फुट|फूट|फीट)|वर्ग (फुट|फूट|फीट)|\bchauras (foot|fut|phoot)\b/g, 'sqft'],
 ];
 
 /** Words that are never names: fillers, pronouns, auxiliaries. */

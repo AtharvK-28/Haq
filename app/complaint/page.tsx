@@ -13,6 +13,7 @@ import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
 import { HelplineCard } from '@/components/HelplineCard';
+import { siteCell } from '@/lib/entryLabel';
 import type { Lang } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -109,7 +110,7 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
             {letter.rows.map((e) => (
               <tr key={e.id} className="border-b border-paper-line">
                 <td className="py-1.5 pr-2">{rowDate(e.date, lang)}</td>
-                <td className="py-1.5 pr-2">{e.kind === 'payment' ? t3(lang, 'भुगतान', 'भरणा', 'Payment') : e.site ?? '—'}</td>
+                <td className="py-1.5 pr-2">{e.kind === 'payment' ? t3(lang, 'भुगतान', 'भरणा', 'Payment') : siteCell(e, lang)}</td>
                 <td className="py-1.5 pr-2 text-right">{e.kind === 'payment' ? '—' : formatINR(e.agreed)}</td>
                 <td className="py-1.5 pr-2 text-right">{formatINR(e.paid)}</td>
                 <td className="py-1.5 text-right">{e.kind === 'payment' ? `−${formatINR(e.paid)}` : formatINR(e.agreed - e.paid)}</td>

@@ -49,7 +49,7 @@ function noWorkPhrase(tokens: Token[]): boolean {
 export function detectIntent(tokens: Token[], question: boolean, ctx: ParseContext): Intent {
   const nums = tokens.filter((t) => t.kind === 'num').length;
   const has = (k: Keyword) => hasKw(tokens, k);
-  const workish = has('KAAM') || has('TAY') || has('SITE') || has('OVERTIME') || (has('HALF') && has('DIN'));
+  const workish = has('KAAM') || has('TAY') || has('SITE') || has('OVERTIME') || (has('HALF') && has('DIN')) || ((has('SQFT') || has('RFT')) && nums > 0);
   const quiet = !workish && nums === 0;
   const short = tokens.length <= 6;
 

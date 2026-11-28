@@ -345,6 +345,61 @@ export function extractOvertime(tokens: Token[]): { overtime?: number; hours?: n
   return out;
 }
 
+export type PieceUnit = 'sqft' | 'rft';
+
+/**
+ * Piece rate: "200 square foot tile lagaya, 15 rupaye foot" → 200 sq ft at ₹15. The quantity is the
+ * number right before the unit; the rate is the number tied to the unit by "rupaye", "ka", "per" or
+ * "ek" ("15 rupaye foot", "15 ka foot", "foot ka 15", "per foot 15"), or beside "rate" / "bhav".
+ * Indices are returned so these numbers aren't read as the wage.
+ */
+export function extractPiece(tokens: Token[]): { qty?: number; unit?: PieceUnit; rate?: number; used: Set<number> } {
+  const used = new Set<number>();
+  const out: { qty?: number; unit?: PieceUnit; rate?: number; used: Set<number> } = { used };
+  const isUnit = (t?: Token) => isKw(t, 'SQFT', 'RFT');
+  const at = tokens.findIndex((t) => isUnit(t));
+  if (at < 0) return out;
+  out.unit = isKw(tokens[at], 'RFT') ? 'rft' : 'sqft';
+  const num = (i: number) => (tokens[i] as Extract<Token, { kind: 'num' }>).value;
+  const one = (t?: Token) => t?.kind === 'num' && t.value === 1;
+  const glue = (t?: Token) => isKw(t, 'MONEY', 'OF', 'PER') || one(t) || (t?.kind === 'word' && FILLER.has(t.raw));
+  // The unit reached from token i across glue words; `direct` when nothing sits between.
+  const reach = (i: number, dir: 1 | -1): { j: number; direct: boolean } | undefined => {
+    for (let j = i + dir; j >= 0 && j < tokens.length; j += dir) {
+      if (isUnit(tokens[j])) return { j, direct: j === i + dir };
+      if (!glue(tokens[j])) return undefined;
+    }
+    return undefined;
+  };
+  const amountWord = (i: number) => isKw(neighbour(tokens, i, 1), 'TAY', 'MILE', 'DIYE');
+  const nums = tokens.flatMap((t, i) => (t.kind === 'num' && !one(t) ? [i] : []));
+  const q = nums.find((i) => reach(i, 1)?.direct);
+  if (q !== undefined) {
+    out.qty = num(q);
+    used.add(q);
+  }
+  const free = nums.filter((i) => i !== q && !amountWord(i));
+  let r = free.find((i) => {
+    const fwd = reach(i, 1);
+    return (fwd && !fwd.direct) || reach(i, -1) !== undefined || isKw(neighbour(tokens, i, 1), 'RATE') || isKw(neighbour(tokens, i, -1), 'RATE');
+  });
+  // "200 sq ft, 15 rupaye": a sum of money said with the quantity, and nothing else to be
+  if (r === undefined && q !== undefined) r = free.find((i) => isKw(tokens[i + 1], 'MONEY'));
+  if (r !== undefined && num(r) > 0 && num(r) <= 10_000) {
+    out.rate = num(r);
+    used.add(r);
+  }
+  if (out.qty !== undefined && (out.qty <= 0 || out.qty > 100_000)) {
+    delete out.qty;
+    if (q !== undefined) used.delete(q);
+  }
+  // "15 rupaye ek foot": the "ek" is part of the rate, not a number to read
+  tokens.forEach((t, i) => {
+    if (one(t) && (isUnit(tokens[i + 1]) || isUnit(tokens[i - 1]))) used.add(i);
+  });
+  return out;
+}
+
 export interface Amounts {
   agreed?: number;
   paid?: number;

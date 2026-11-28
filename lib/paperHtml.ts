@@ -7,6 +7,7 @@ import type { Lang } from './types';
 import { formatINR } from './money';
 import { qrPath } from './qr';
 import { HELPLINE, helplineText } from './helpline';
+import { siteCell } from './entryLabel';
 
 export type PaperKind = 'complaint' | 'claim' | 'record';
 
@@ -42,7 +43,7 @@ export function paperHtml(p: { kind: PaperKind; letter: Letter; phone: string; c
   const title = TITLE[p.kind][lang];
   const rows = l.rows
     .map((e) => {
-      const what = e.kind === 'payment' ? t.payment : (e.site ?? '—');
+      const what = e.kind === 'payment' ? t.payment : siteCell(e, lang);
       const left = e.kind === 'payment' ? `−${formatINR(e.paid)}` : formatINR(e.agreed - e.paid);
       return `<tr><td>${esc(day(e.date, lang))}</td><td>${esc(what)}</td><td class="n">${e.kind === 'payment' ? '—' : esc(formatINR(e.agreed))}</td><td class="n">${esc(formatINR(e.paid))}</td><td class="n">${esc(left)}</td></tr>`;
     })

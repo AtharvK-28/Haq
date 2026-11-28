@@ -1223,8 +1223,27 @@ export function dueWord(date: string, today: string, lang: ReplyLang = 'hi'): Bi
 }
 
 /** ", आधा दिन" / ", 2 घंटे ओवरटाइम 150 मिलाकर" fragment for a work read-back. */
-export function workExtra(lang: ReplyLang, e: { half?: boolean; overtime?: number; hours?: number }): Bilingual {
+export function workExtra(
+  lang: ReplyLang,
+  e: { half?: boolean; overtime?: number; hours?: number; pieceQty?: number; pieceUnit?: 'sqft' | 'rft'; pieceRate?: number },
+): Bilingual {
   const parts: Bilingual[] = [];
+  // By the piece: "200 स्क्वेयर फ़ुट, 15 रुपये फ़ुट" / "250 चौरस फूट, फुटाला 18 रुपये" / "200 square feet at 15 rupees a foot"
+  if (e.pieceQty !== undefined) {
+    const q = String(e.pieceQty);
+    const r = e.pieceRate !== undefined ? String(e.pieceRate) : undefined;
+    const rft = e.pieceUnit === 'rft';
+    if (lang === 'mr') {
+      const u = rft ? { deva: 'रनिंग फूट', roman: 'running foot' } : { deva: 'चौरस फूट', roman: 'chauras foot' };
+      parts.push({ deva: `${q} ${u.deva}${r ? `, फुटाला ${r} रुपये` : ''}`, roman: `${q} ${u.roman}${r ? `, futala ${r} rupaye` : ''}` });
+    } else if (lang === 'en') {
+      const u = rft ? 'running feet' : 'square feet';
+      parts.push({ deva: `${q} ${rft ? 'रनिंग' : 'स्क्वेयर'} फ़ुट${r ? `, ${r} रुपये फ़ुट` : ''}`, roman: `${q} ${u}${r ? ` at ${r} rupees a foot` : ''}` });
+    } else {
+      const u = rft ? { deva: 'रनिंग फ़ुट', roman: 'running foot' } : { deva: 'स्क्वेयर फ़ुट', roman: 'square foot' };
+      parts.push({ deva: `${q} ${u.deva}${r ? `, ${r} रुपये फ़ुट` : ''}`, roman: `${q} ${u.roman}${r ? `, ${r} rupaye foot` : ''}` });
+    }
+  }
   if (e.half) parts.push(lang === 'mr' ? { deva: 'अर्धा दिवस', roman: 'ardha divas' } : lang === 'en' ? { deva: 'आधा दिन', roman: 'half day' } : { deva: 'आधा दिन', roman: 'aadha din' });
   if (e.overtime) {
     const n = String(e.overtime);

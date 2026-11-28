@@ -11,7 +11,7 @@ import { devaName } from '@/lib/parser';
 import { LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
 import { corroboration } from '@/lib/corroborate';
-import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
+import { isMoney, kindLabel, noteDetail, siteCell } from '@/lib/entryLabel';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Wage record' };
@@ -140,7 +140,7 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
                         <td className="py-2 pr-2">{longDate(e.date)}</td>
                         {multi && <td className="py-2 pr-2">{c?.name}</td>}
                         <td className="py-2 pr-2">
-                          {e.kind === 'payment' ? 'भुगतान · Payment' : e.site ?? '—'}
+                          {e.kind === 'payment' ? 'भुगतान · Payment' : siteCell(e, lang)}
                           {undone && <span className="ml-1 text-caption font-semibold"> · हटाई गई · Undone</span>}
                         </td>
                         <td className={`py-2 pr-2 text-right ${strike}`}>{e.kind === 'payment' ? '—' : formatINR(e.agreed)}</td>

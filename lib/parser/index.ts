@@ -5,7 +5,7 @@ import { normalize } from './normalize';
 import { detectIntent } from './intents';
 import {
   dateWasSaid, extractAmounts, extractContractor, extractCorrection, extractDate, extractDays, extractDueDate, extractName,
-  extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractSite,
+  extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractPiece, extractSite,
 } from './entities';
 import { hasKw, isKw } from './normalize';
 import type { Lang } from '../types';
@@ -63,9 +63,23 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     // "paanch log the": a head count, not money
     const heads = tokens.flatMap((t, i) => (t.kind === 'num' && isKw(tokens[i + 1], 'LOG') ? [i] : []));
     for (const i of heads) ot.used.add(i);
+    // "200 square foot, 15 rupaye foot": the measure and the rate, not the wage
+    const piece = kind === 'work' ? extractPiece(tokens) : { used: new Set<number>() };
     if (intent !== 'CORRECTION') {
       resolveContractor(ctx.expect === 'contractor', site?.index);
-      const a = extractAmounts(tokens, kind, ctx, new Set([...span.used, ...ot.used]));
+      const a = extractAmounts(tokens, kind, ctx, new Set([...span.used, ...ot.used, ...piece.used]));
+      if (kind === 'work' && piece.qty !== undefined && piece.unit) {
+        fields.pieceQty = piece.qty;
+        fields.pieceUnit = piece.unit;
+        if (piece.rate !== undefined) {
+          fields.pieceRate = piece.rate;
+          // The wage is the measure times the rate, unless a total was said
+          if (a.agreed === undefined) {
+            a.agreed = Math.round(piece.qty * piece.rate);
+            if (span.days) a.agreedIsTotal = true;
+          }
+        }
+      }
       if (kind === 'work') {
         if (hasKw(tokens, 'HALF')) fields.half = true;
         if (ot.hours !== undefined) fields.hours = ot.hours;

@@ -53,6 +53,12 @@ export function kindLabel(e: Entry, lang: Lang): string {
 }
 
 /** The second line for a note, or the extras of a work day ("आधा दिन · ओवरटाइम ₹150"). */
+/** The site, with the measure for piece work ("Borivali · 200 sq ft × ₹15"), for paper tables. */
+export function siteCell(e: Entry, lang: Lang): string {
+  const piece = e.kind === 'work' && e.pieceQty !== undefined ? noteDetail({ ...e, half: undefined, overtime: undefined }, lang) : '';
+  return [e.site, piece].filter(Boolean).join(' · ') || '—';
+}
+
 export function noteDetail(e: Entry, lang: Lang): string {
   const by = (date: string) => t(lang, `${shortDate(date)} तक`, `${shortDate(date)} पर्यंत`, `by ${shortDate(date)}`);
   const amount = e.amount !== undefined ? formatINR(e.amount) : '';
@@ -82,6 +88,11 @@ export function noteDetail(e: Entry, lang: Lang): string {
       return [e.site, t(lang, 'डॉक्टर की पर्ची रखें', 'डॉक्टरची चिठ्ठी ठेवा', 'keep the doctor’s note')].filter(Boolean).join(' · ');
     case 'work': {
       const parts: string[] = [];
+      // By the piece: "200 sq ft × ₹15"
+      if (e.pieceQty !== undefined) {
+        const unit = e.pieceUnit === 'rft' ? t(lang, 'रनिंग फ़ुट', 'रनिंग फूट', 'running ft') : t(lang, 'स्क्वेयर फ़ुट', 'चौरस फूट', 'sq ft');
+        parts.push(`${e.pieceQty} ${unit}${e.pieceRate !== undefined ? ` × ${formatINR(e.pieceRate)}` : ''}`);
+      }
       if (e.half) parts.push(t(lang, 'आधा दिन', 'अर्धा दिवस', 'half day'));
       if (e.overtime) {
         const hours = e.hours ? t(lang, `${e.hours} घंटे `, `${e.hours} तास `, `${e.hours} h `) : '';
