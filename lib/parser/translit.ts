@@ -37,7 +37,11 @@ export function devaToRoman(word: string): string {
     const next = chars[i + 1];
     if (DEVA_CONSONANTS[c] !== undefined) {
       out += DEVA_CONSONANTS[c];
-      if (next === undefined) break; // final schwa deletion
+      // Final schwa deletion ("रमेश" → ramesh), but not after a conjunct, where it is said: "सुरेंद्र" → surendra.
+      if (next === undefined) {
+        if (chars[i - 1] === VIRAMA) out += 'a';
+        break;
+      }
       if (next === VIRAMA) {
         i++;
       } else if (DEVA_MATRAS[next] !== undefined) {

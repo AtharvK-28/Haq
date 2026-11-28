@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { WhoBadge } from '@/components/WhoBadge';
+import { whoName } from '@/lib/who';
 import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
 import { AlertTriangle, BadgeCheck, Gavel, PiggyBank, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
@@ -98,7 +100,8 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   for (const e of visible) {
     if (voided.has(e.id)) continue;
     const detail = noteDetail(e, lang);
-    const who = e.kind === 'nowork' ? kindLabel(e, lang) : names.get(e.contractorId)?.name ?? '—';
+    const wc = names.get(e.contractorId);
+    const who = e.kind === 'nowork' ? kindLabel(e, lang) : wc ? whoName(wc, lang) : '—';
     const what = e.kind === 'nowork' ? detail : [kindLabel(e, lang), detail].filter(Boolean).join(' · ');
     const owed = left.get(e.id) ?? 0;
     lines[e.id] =
@@ -161,11 +164,12 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
           return (
             <article key={b.id} className={`rise rise-${Math.min(4, i + 2)} flex flex-col gap-3 rounded-xl bg-surface p-5 shadow-card`}>
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="truncate text-h2">
-                    <span lang="hi">{contractor.deva}</span> <span lang="en" className="text-body font-medium text-muted">· {b.name}</span>
-                  </h2>
-                  {b.site && <p className="text-caption text-muted">{b.site}</p>}
+                <div className="flex min-w-0 items-center gap-3">
+                  {c && <WhoBadge c={c} contractors={s.contractors} lang={lang} size="lg" />}
+                  <div className="min-w-0">
+                    <h2 className="truncate text-h2">{c ? whoName(c, lang) : b.name}</h2>
+                    {b.site && <p className="text-caption text-muted">{b.site}</p>}
+                  </div>
                 </div>
                 {age >= OVERDUE_DAYS && (
                   <span className="flex shrink-0 items-center gap-1 rounded-sm bg-warning-soft px-2 py-1 text-caption font-semibold text-warning">
@@ -249,7 +253,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">
-                        {e.kind === 'nowork' ? kindLabel(e, lang) : c?.name ?? '—'}
+                        {e.kind === 'nowork' ? kindLabel(e, lang) : c ? whoName(c, lang) : '—'}
                         {e.kind !== 'nowork' && <span className="font-normal text-muted"> · {kindLabel(e, lang)}</span>}
                       </p>
                       <p className={`tabular text-caption text-muted ${undone ? 'line-through' : ''}`}>

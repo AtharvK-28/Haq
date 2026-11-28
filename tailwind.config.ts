@@ -33,6 +33,13 @@ const config: Config = {
         ink: v('ink'),
         'ink-muted': v('ink-muted'),
         'paper-line': v('paper-line'),
+        'who-1': v('who-1'),
+        'who-2': v('who-2'),
+        'who-3': v('who-3'),
+        'who-4': v('who-4'),
+        'who-5': v('who-5'),
+        'who-6': v('who-6'),
+        'on-who': v('on-who'),
       },
       fontFamily: {
         sans: ['Mukta', '"Noto Sans Devanagari"', 'system-ui', 'sans-serif'],

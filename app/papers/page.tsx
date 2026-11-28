@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { WhoBadge } from '@/components/WhoBadge';
+import { whoName } from '@/lib/who';
 import type { Metadata } from 'next';
 import { ArrowRight, BadgeCheck, FileSignature, FileText, FolderOpen, HeartHandshake, Landmark, ShieldCheck, Megaphone } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
@@ -124,10 +126,11 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
               const c = s.contractors.find((x) => x.id === b.id);
               return (
                 <article key={b.id} className={`rise rise-${Math.min(4, i + 2)} flex flex-col gap-3 rounded-xl bg-surface p-5 shadow-card`}>
+                  <div className="flex items-center gap-3">
+                    {c && <WhoBadge c={c} contractors={s.contractors} lang={lang} size="lg" />}
+                    <h2 className="min-w-0 text-h2">{c ? whoName(c, lang) : b.name}</h2>
+                  </div>
                   <div>
-                    <h2 className="text-h2">
-                      <span lang="hi">{devaName(b.name, c?.aliases)}</span> <span className="text-body font-medium text-muted">· {b.name}</span>
-                    </h2>
                     <p className={`tabular text-body-lg font-bold ${b.balance > 0 ? 'text-owed' : 'text-success'}`}>
                       {b.balance > 0 ? `${formatINR(b.balance)} ${t3(lang, 'बाकी', 'बाकी', 'owed')}` : `✓ ${t3(lang, 'सब चुकता', 'सगळं चुकतं', 'All paid')}`}
                     </p>

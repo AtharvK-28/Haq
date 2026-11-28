@@ -53,6 +53,14 @@
   --ink: #1f1b16;
   --ink-muted: #5e564c;
   --paper-line: #d9d2c7;
+  /* Contractor badges: six distinct hues that read with white text, away from owed-red and paid-green. */
+  --who-1: #4b5aa8;
+  --who-2: #1d7474;
+  --who-3: #8a3f7a;
+  --who-4: #9a6114;
+  --who-5: #4c5e70;
+  --who-6: #6b4fa0;
+  --on-who: #ffffff;
   --primary-soft: color-mix(in srgb, var(--primary) 11%, var(--surface));
   --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
   --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));

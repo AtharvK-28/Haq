@@ -1,6 +1,8 @@
 'use client';
 
 import { AlertTriangle, Lock, Sparkles, UserPlus, Users } from 'lucide-react';
+import { WhoBadge } from '@/components/WhoBadge';
+import { whoName } from '@/lib/who';
 import { displayPhone, normalizePhone } from '@/lib/phone';
 import type { SessionData } from '@/lib/store/queries';
 import { formatINR, overdue } from '@/lib/money';
@@ -78,11 +80,15 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
                   {owing.length === 0 && <p className="mt-1 text-body opacity-90">{t.none}</p>}
                   {owing.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
-                      {owing.map((b) => (
-                        <span key={b.id} className="tabular rounded-full bg-black/15 px-3 py-1 text-caption font-semibold">
-                          {b.name} {formatINR(b.balance)}
-                        </span>
-                      ))}
+                      {owing.map((b) => {
+                        const c = session.contractors.find((x) => x.id === b.id);
+                        return (
+                          <span key={b.id} className="tabular flex items-center gap-2 rounded-full bg-black/15 py-1 pl-1 pr-3 text-caption font-semibold">
+                            {c && <WhoBadge c={c} contractors={session.contractors} lang={lang} size="sm" />}
+                            {c ? whoName(c, lang) : b.name} {formatINR(b.balance)}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </>
@@ -90,15 +96,21 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
             </div>
             {!session.locked && owing.length > 0 && (
               <ul className="hidden flex-col divide-y divide-white/15 rounded-lg bg-black/15 px-4 py-1 backdrop-blur-sm sm:flex">
-                {owing.map((b) => (
-                  <li key={b.id} className="flex items-baseline justify-between gap-6 py-2.5">
-                    <span className="font-semibold">
-                      {b.name}
-                      {b.site && <span className="block text-caption font-normal opacity-75">{b.site}</span>}
+                {owing.map((b) => {
+                  const c = session.contractors.find((x) => x.id === b.id);
+                  return (
+                  <li key={b.id} className="flex items-center justify-between gap-6 py-2.5">
+                    <span className="flex items-center gap-2.5 font-semibold">
+                      {c && <WhoBadge c={c} contractors={session.contractors} lang={lang} size="sm" />}
+                      <span>
+                        {c ? whoName(c, lang) : b.name}
+                        {b.site && <span className="block text-caption font-normal opacity-75">{b.site}</span>}
+                      </span>
                     </span>
                     <span className="tabular text-body-lg font-bold">{formatINR(b.balance)}</span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -136,7 +148,7 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
               const c = session?.contractors.find((x) => x.id === o.contractorId);
               return (
                 <p key={o.contractorId}>
-                  <span className="font-semibold">{c?.name}</span> · <span className="tabular font-semibold text-owed">{formatINR(o.balance)}</span> {t.overdue(o.days)}
+                  <span className="font-semibold">{c ? whoName(c, lang) : ''}</span> · <span className="tabular font-semibold text-owed">{formatINR(o.balance)}</span> {t.overdue(o.days)}
                 </p>
               );
             })}
