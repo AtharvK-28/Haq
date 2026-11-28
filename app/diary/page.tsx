@@ -184,24 +184,24 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
         }
       />
 
-      <section className="brick-on-primary rise rise-1 grid gap-4 rounded-xl p-5 text-on-primary shadow-lift sm:grid-cols-[1fr_auto] sm:items-end">
+      {/* Calm, like the call screen: dark numbers on a white card. */}
+      <section className="rise rise-1 flex flex-wrap items-end justify-between gap-4 rounded-xl bg-surface p-5 shadow-card">
         <div>
-          <p className="text-label uppercase opacity-80">{t3(lang, 'कुल बाकी', 'एकूण बाकी', 'Total owed to you')}</p>
+          <p className="text-label uppercase text-muted">{t3(lang, 'आपका कुल बाकी', 'तुमचं एकूण बाकी', 'Owed to you')}</p>
           <TapToHear
             lang={lang}
+            className="mt-1"
             text={totalLine(lang, s.balances.total, s.balances.byContractor.filter((b) => b.balance > 0).map((b) => ({ c: names.get(b.id), amount: b.balance })))}
           >
-            <span className="tabular text-[52px] font-extrabold leading-[1.05] tracking-tight">{formatINR(s.balances.total)}</span>
+            <span className="tabular text-[44px] font-extrabold leading-none tracking-tight">{formatINR(Math.max(0, s.balances.total))}</span>
           </TapToHear>
         </div>
-        <dl className="flex gap-6 text-body">
-          <div>
-            <dt className="text-caption opacity-80">{t3(lang, '12 महीने में काम', '12 महिन्यांत काम', 'Days in 12 months')}</dt>
-            <dd className="tabular flex items-center gap-1.5 text-h2">
-              {wd.days}
-              {wd.eligible && <BadgeCheck size={20} aria-label={`${WELFARE_DAYS}+ days: welfare-ready`} />}
-            </dd>
-          </div>
+        <dl className="rounded-lg bg-surface-2 px-4 py-2.5">
+          <dt className="text-caption text-muted">{t3(lang, '12 महीने में काम', '12 महिन्यांत काम', 'Days in 12 months')}</dt>
+          <dd className="tabular flex items-center gap-1.5 text-h2">
+            {wd.days}
+            {wd.eligible && <BadgeCheck size={20} className="text-success" aria-label={`${WELFARE_DAYS}+ days: welfare-ready`} />}
+          </dd>
         </dl>
       </section>
 
