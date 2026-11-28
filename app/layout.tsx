@@ -35,8 +35,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const phone = c.get('mh_phone')?.value;
   const lang = c.get('mh_lang')?.value;
   const initialLang: Lang = lang === 'mr' || lang === 'en' ? lang : 'hi';
+  // Easier-reading choices, applied before the first paint.
+  const bigText = c.get('mh_text')?.value === 'lg';
+  const highContrast = c.get('mh_contrast')?.value === 'high';
   return (
-    <html lang={initialLang === 'en' ? 'en' : initialLang}>
+    <html lang={initialLang === 'en' ? 'en' : initialLang} {...(bigText ? { 'data-text': 'lg' } : {})} {...(highContrast ? { 'data-contrast': 'high' } : {})}>
       <head>
         {/* Loaded at runtime so builds work offline; falls back to Noto/system fonts. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

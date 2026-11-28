@@ -266,6 +266,27 @@ p {
   }
 }
 
+/* Easier reading (Settings): bigger letters and darker grey text. Set on <html> from cookies. */
+html[data-text='lg'] {
+  font-size: 118.75%;
+}
+html[data-contrast='high'] {
+  --text-muted: #2e2923;
+  --ink-muted: #2e2923;
+  --border: #8c8378;
+  --paper-line: #8c8378;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-contrast='high']:not([data-theme='light']) {
+    --text-muted: #ece5da;
+    --border: #786f63;
+  }
+}
+html[data-theme='dark'][data-contrast='high'] {
+  --text-muted: #ece5da;
+  --border: #786f63;
+}
+
 @keyframes mh-drain {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, BellRing, Bot, KeyRound, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
+import { ArrowRight, BellRing, Bot, Glasses, KeyRound, Phone, RotateCcw, Users, Volume2 } from 'lucide-react';
+import { ReadingSwitches } from '@/components/ReadingPrefs';
 import { notify, reminderOn, setReminder } from '@/lib/reminder';
 import { useSettings } from '@/components/shell/SettingsProvider';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -137,6 +138,10 @@ export default function SettingsPage() {
           {notice}
         </p>
       )}
+
+      <Section icon={<Glasses size={18} aria-hidden />} title={<>पढ़ने में आसानी · Easier reading</>}>
+        <ReadingSwitches lang={lang} />
+      </Section>
 
       <Section icon={<Phone size={18} aria-hidden />} title={<>फ़ोन नंबर · Caller ID</>}>
         <p className="text-body text-muted">In the real service the phone number identifies the worker. Here you can pretend to call from any number; a new number starts voice onboarding.</p>

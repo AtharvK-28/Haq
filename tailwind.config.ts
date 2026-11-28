@@ -45,13 +45,14 @@ const config: Config = {
         sans: ['Mukta', '"Noto Sans Devanagari"', 'system-ui', 'sans-serif'],
       },
       fontSize: {
-        display: ['48px', { lineHeight: '56px', fontWeight: '800' }],
-        h1: ['32px', { lineHeight: '40px', fontWeight: '700' }],
-        h2: ['24px', { lineHeight: '32px', fontWeight: '700' }],
-        'body-lg': ['20px', { lineHeight: '30px' }],
-        body: ['16px', { lineHeight: '24px' }],
-        caption: ['14px', { lineHeight: '20px' }],
-        label: ['14px', { lineHeight: '20px', fontWeight: '600', letterSpacing: '0.04em' }],
+        // rem, so the "bigger text" setting (a larger root size) scales every word.
+        display: ['3rem', { lineHeight: '3.5rem', fontWeight: '800' }],
+        h1: ['2rem', { lineHeight: '2.5rem', fontWeight: '700' }],
+        h2: ['1.5rem', { lineHeight: '2rem', fontWeight: '700' }],
+        'body-lg': ['1.25rem', { lineHeight: '1.875rem' }],
+        body: ['1rem', { lineHeight: '1.5rem' }],
+        caption: ['0.875rem', { lineHeight: '1.25rem' }],
+        label: ['0.875rem', { lineHeight: '1.25rem', fontWeight: '600', letterSpacing: '0.04em' }],
       },
       borderRadius: { sm: '8px', md: '12px', lg: '20px', xl: '28px' },
       boxShadow: {
