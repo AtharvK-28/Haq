@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ArrowRight, BadgeCheck, FileSignature, FileText, FolderOpen, HeartHandshake, Landmark, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BadgeCheck, FileSignature, FileText, FolderOpen, HeartHandshake, Landmark, ShieldCheck, Megaphone } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { verifyChain } from '@/lib/chain';
@@ -103,6 +103,16 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
               <span className="min-w-0 flex-1">
                 <span className="block text-body-lg font-semibold">{t3(lang, 'सार्वजनिक मुहर', 'सार्वजनिक शिक्का', 'Public ledger')}</span>
                 <span className="block text-caption text-muted">{t3(lang, 'हर रात की छाप: रिकॉर्ड बाद में नहीं बदला जा सकता', 'दररोजचा ठसा: रेकॉर्ड नंतर बदलता येत नाही', 'A nightly fingerprint: records can’t be back-dated')}</span>
+              </span>
+              <ArrowRight size={20} className="text-muted" aria-hidden />
+            </Link>
+            <Link href="/poster" className="press flex items-center gap-4 rounded-xl bg-surface p-5 shadow-card hover:shadow-lift md:col-span-2">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
+                <Megaphone size={24} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body-lg font-semibold">{t3(lang, 'नाका पोस्टर', 'नाका पोस्टर', 'Naka poster')}</span>
+                <span className="block text-caption text-muted">{t3(lang, 'छापकर नाके पर लगाइए: ऐप, टेलीग्राम और फ़ोन लाइन', 'छापून नाक्यावर लावा: ॲप, टेलिग्राम आणि फोन लाइन', 'Print it for the naka: the app, Telegram and the phone line')}</span>
               </span>
               <ArrowRight size={20} className="text-muted" aria-hidden />
             </Link>

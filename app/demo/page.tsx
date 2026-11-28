@@ -139,6 +139,7 @@ const PAPERS: Array<[string, string, string]> = [
   ['/home-note', 'Note for home', 'The week as a voice note for the family'],
   ['/statement', 'Work-day statement', '90 days for the welfare board, with schemes'],
   ['/phone', 'Keypad phone', 'The same call on an ₹800 phone'],
+  ['/poster', 'Naka poster', 'One A4 page for the naka: QR codes to the app and the Telegram bot, and the phone line'],
   ['/settings', 'Evening reminder', 'Settings → turn it on, then “Test it now”'],
 ];
 

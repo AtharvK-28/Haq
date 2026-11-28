@@ -268,6 +268,10 @@ p {
   }
 }
 
+@page {
+  size: A4;
+  margin: 12mm;
+}
 @media print {
   .no-print {
     display: none !important;
@@ -279,5 +283,17 @@ p {
   body {
     background: #fff !important;
     color: #000 !important;
+  }
+  /* The space kept for the bottom dock is not needed on paper. */
+  main {
+    padding-bottom: 0 !important;
+  }
+  .min-h-dvh {
+    min-height: 0 !important;
+  }
+  /* The naka poster is one A4 page. */
+  .poster {
+    zoom: 0.82;
+    break-inside: avoid;
   }
 }
