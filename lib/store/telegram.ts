@@ -15,7 +15,12 @@ import { normalizePhone, workerByPhone } from './queries';
 import { run, startCall, step, type IvrCall, type Out } from './ivr';
 import type { Lang } from '../types';
 import { STT_MAX_SECONDS, sttAvailable, transcribe } from '../speech/serverStt';
-import { botToken, tgDownload } from './telegramApi';
+import { botToken, tgDownload, tgSend, tgSendDocument } from './telegramApi';
+import { chainOf } from './queries';
+import { verifyChain } from '../chain';
+import { buildLetter } from '../letter';
+import { paperHtml, paperTitle, type PaperKind } from '../paperHtml';
+import { todayIST } from '../today';
 
 export interface TgUser {
   id: number;
@@ -53,7 +58,7 @@ const chats = (g.__mhTg ??= new Map<string, IvrCall>());
 const CHAT_TTL_MS = 30 * 60 * 1000;
 const MAX_TEXT = 500;
 
-const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string; tooLong: string; unclear: string }> = {
+const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string; tooLong: string; unclear: string; fileTip: string }> = {
   hi: {
     ask: 'नमस्ते! यह मज़दूरी हिसाब है: आपकी मज़दूरी की डायरी। शुरू करने के लिए नीचे “मेरा नंबर भेजिए” दबाइए। ठेकेदार से कभी संपर्क नहीं किया जाता।',
     button: '📱 मेरा नंबर भेजिए',
@@ -64,6 +69,7 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     no: 'नहीं',
     tooLong: 'आवाज़ का संदेश 30 सेकंड से छोटा भेजिए, या लिखकर भेजिए।',
     unclear: 'आवाज़ साफ़ नहीं आई। फिर से बोलकर भेजिए, या लिखिए।',
+    fileTip: 'खोलकर देखिए; प्रिंट या PDF बना सकते हैं, और यूनियन को आगे भेज सकते हैं।',
   },
   mr: {
     ask: 'नमस्कार! हा मजुरी हिशोब आहे: तुमची मजुरीची डायरी. सुरू करण्यासाठी खाली “माझा नंबर पाठवा” दाबा. ठेकेदाराशी कधीही संपर्क केला जात नाही.',
@@ -75,6 +81,7 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     no: 'नाही',
     tooLong: 'आवाजाचा संदेश 30 सेकंदांपेक्षा लहान पाठवा, किंवा लिहून पाठवा.',
     unclear: 'आवाज स्पष्ट आला नाही. पुन्हा बोलून पाठवा, किंवा लिहा.',
+    fileTip: 'उघडून पाहा; प्रिंट किंवा PDF करता येईल, आणि युनियनला पुढे पाठवता येईल.',
   },
   en: {
     ask: 'Hello! This is Mazdoori Hisaab, your wage diary. To start, tap “Share my number” below. The contractor is never contacted.',
@@ -86,6 +93,7 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     no: 'No',
     tooLong: 'Please keep voice notes under 30 seconds, or type it.',
     unclear: 'I couldn’t make that out. Please send it again, or type it.',
+    fileTip: 'Open it to read; you can print it or save a PDF, and forward it to a union.',
   },
 };
 
@@ -125,19 +133,42 @@ async function linkedPhone(chatId: string): Promise<string | undefined> {
   return db.links?.find((l) => l.channel === 'telegram' && l.id === chatId)?.phone;
 }
 
+/** The papers a turn made, as files in the chat (complaint letter, claim file, record). */
+async function sendPapers(chatId: number, phone: string, docs: Out['docs'], lang: Lang): Promise<void> {
+  const db = await readDB();
+  const w = workerByPhone(db, phone);
+  if (!w) return;
+  const code = verifyChain(chainOf(db, w.id)).code;
+  const base = (process.env.PUBLIC_URL || process.env.IVR_PUBLIC_URL || '').trim().replace(/\/$/, '');
+  const verifyUrl = /^https?:\/\/[^\s]+$/.test(base) ? `${base}/verify?code=${encodeURIComponent(code)}` : undefined;
+  const entries = db.entries.filter((e) => e.workerId === w.id);
+  const seen = new Set<string>();
+  for (const d of docs) {
+    const c = db.contractors.find((x) => x.id === d.contractorId && x.workerId === w.id);
+    if (!c || seen.has(`${d.kind}:${c.id}`)) continue;
+    seen.add(`${d.kind}:${c.id}`);
+    const letter = buildLetter({ worker: w, contractor: c, entries, today: todayIST(), code }, lang);
+    const html = paperHtml({ kind: d.kind, letter, phone: w.phone, code, verifyUrl, lang });
+    const slug = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'contractor';
+    await tgSendDocument(chatId, `${d.kind}-${slug}-${todayIST()}.html`, html, esc(`${paperTitle(d.kind, lang)} · ${c.name}. ${T[lang].fileTip}`));
+  }
+}
+
 /** One turn of the chat's conversation (a new one starts with the greeting). */
-async function converse(chatId: number, phone: string, text: string): Promise<TgReply> {
+async function converse(chatId: number, phone: string, text: string, prefix = ''): Promise<TgReply | null> {
   const key = String(chatId);
   const now = Date.now();
   for (const [k, c] of chats) if (now - c.updated > CHAT_TTL_MS) chats.delete(k);
   let call = chats.get(key);
   const says: Out['says'] = [];
+  const docs: Out['docs'] = [];
   let hangup = false;
   if (!call) {
     const started = await startCall(phone);
     call = started.call;
     chats.set(key, call);
     says.push(...started.out.says);
+    docs.push(...started.out.docs);
     hangup = started.out.hangup;
   }
   if (text && !hangup) {
@@ -147,13 +178,21 @@ async function converse(chatId: number, phone: string, text: string): Promise<Tg
     const effects: Effect[] = step(call, { type: 'UTTERANCE', text: said, confidence: 1, now: new Date(now).toISOString() });
     const out = await run(call, effects);
     says.push(...out.says);
+    docs.push(...out.docs);
     hangup = out.hangup;
   }
   if (hangup) chats.delete(key);
   const lang = call.state.lang;
   const confirm = !hangup && expectationFor(call.state) === 'confirm';
   const markup = confirm ? { keyboard: [[{ text: T[lang].yes }, { text: T[lang].no }]], resize_keyboard: true, one_time_keyboard: true } : { remove_keyboard: true };
-  return message(chatId, chatText(says) || esc(T[lang].textOnly), markup);
+  const reply = message(chatId, prefix + (chatText(says) || esc(T[lang].textOnly)), markup);
+  // A paper was made: send the reply first, then the file, in that order (needs the bot token).
+  if (docs.length && botToken()) {
+    await tgSend(reply);
+    await sendPapers(chatId, call.phone, docs, lang);
+    return null;
+  }
+  return reply;
 }
 
 /** Handle one Telegram update; null means "nothing to send". */
@@ -199,17 +238,14 @@ export async function telegramUpdate(u: TgUpdate): Promise<TgReply | null> {
 }
 
 /** A voice note: heard by the server (optional), shown back as heard, then the same conversation. */
-async function voiceNote(chatId: number, phone: string, audio: TgAudio, lang: Lang): Promise<TgReply> {
+async function voiceNote(chatId: number, phone: string, audio: TgAudio, lang: Lang): Promise<TgReply | null> {
   if (!sttAvailable() || !botToken()) return message(chatId, esc(T[lang].textOnly));
   if (audio.duration > STT_MAX_SECONDS) return message(chatId, esc(T[lang].tooLong));
   const bytes = await tgDownload(audio.file_id);
   const heard = bytes ? await transcribe(bytes, lang, audio.mime_type ?? 'audio/ogg') : null;
   if (!heard) return message(chatId, esc(T[lang].unclear));
-  const reply = await converse(chatId, phone, heard.slice(0, MAX_TEXT));
   // What was heard comes first, so a wrong word is caught before the read-back is answered.
-  return { ...reply, text: `🎙️ <i>“${esc(heard.slice(0, MAX_TEXT))}”</i>
-
-${reply.text}` };
+  return converse(chatId, phone, heard.slice(0, MAX_TEXT), `🎙️ <i>“${esc(heard.slice(0, MAX_TEXT))}”</i>\n\n`);
 }
 
 export function telegramChatCount(): number {

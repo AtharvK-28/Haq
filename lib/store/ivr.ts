@@ -17,6 +17,7 @@ import { contractorReport, rateReport } from '../insights';
 import { spokenText } from '../speech/ttsText';
 import { todayIST } from '../today';
 import type { Lang } from '../types';
+import type { PaperKind } from '../paperHtml';
 
 /** One conversation held on the server (a phone call, or a chat on the text line). */
 export interface IvrCall {
@@ -65,6 +66,8 @@ export function verifyRequest(url: string, params: Record<string, string>, signa
 export interface Out {
   /** text: what is spoken (Devanagari, or English); roman: the same line in Roman letters. */
   says: Array<{ text: string; roman: string; lang: Lang }>;
+  /** Papers the conversation made (a chat can send them as files; a call can't show them). */
+  docs: Array<{ kind: PaperKind; contractorId: string }>;
   listen: boolean;
   hangup: boolean;
 }
@@ -77,7 +80,7 @@ export function step(call: IvrCall, ev: DialogEvent): Effect[] {
 
 /** Carry out effects on the server; events they produce (reports, unlock) are fed back in. */
 export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
-  const out: Out = { says: [], listen: false, hangup: false };
+  const out: Out = { says: [], docs: [], listen: false, hangup: false };
   const queue = [...first];
   const today = todayIST();
   while (queue.length) {
@@ -219,6 +222,15 @@ export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
         );
         break;
       }
+      case 'openComplaint':
+        out.docs.push({ kind: 'complaint', contractorId: e.contractorId });
+        break;
+      case 'openClaim':
+        out.docs.push({ kind: 'claim', contractorId: e.contractorId });
+        break;
+      case 'openRecord':
+        if (e.contractorId) out.docs.push({ kind: 'record', contractorId: e.contractorId });
+        break;
       default:
         // Records, letters, the note for home, the SMS sheet: screens a phone line can't show.
         // The spoken reply already says what was made; the worker can open it in the app.
