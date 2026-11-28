@@ -18,3 +18,17 @@ describe('text for the server voice', () => {
     expect(spokenText(line, 'hi')).toBe('रमेश ठेकेदार का कुल 1350 रुपये बाकी है, तीन दिन का।');
   });
 });
+
+describe('spellings the voices say clearly', () => {
+  it('says "boliye", not "bolige" (िए → िये), on screen unchanged', async () => {
+    const { voiceSpelling } = await import('@/lib/speech/ttsText');
+    expect(voiceSpelling('आज का हिसाब बोलिए। कागज़ साथ ले जाइए, चाहिए तो दिखाइए।')).toBe('आज का हिसाब बोलिये। कागज़ साथ ले जाइये, चाहिये तो दिखाइये।');
+    expect(spokenText('पैसे के लिए धन्यवाद, दिए गए', 'hi')).toBe('पैसे के लिये धन्यवाद, दिये गए');
+  });
+  it('runs "dila doon" together as one word', async () => {
+    const { voiceSpelling } = await import('@/lib/speech/ttsText');
+    expect(voiceSpelling('याद दिला दूँ: रमेश का ₹900 बाकी है।')).toBe('याद दिलादूँ: रमेश का ₹900 बाकी है।');
+    expect(voiceSpelling('शिकायत पत्र बना दूँ?')).toBe('शिकायत पत्र बनादूँ?');
+    expect(voiceSpelling('मैं आपको दूँ')).toBe('मैं आपको दूँ');
+  });
+});

@@ -2,7 +2,6 @@
 
 import { AlertTriangle, Lock, Sparkles, UserPlus, Users } from 'lucide-react';
 import { displayPhone, normalizePhone } from '@/lib/phone';
-import { CashStack } from '@/components/CashStack';
 import type { SessionData } from '@/lib/store/queries';
 import { formatINR, overdue } from '@/lib/money';
 import { devaName } from '@/lib/parser';
@@ -76,7 +75,6 @@ export function Welcome({ session, phone, lang, onSay, onSwitch }: { session: Se
                   <p className="tabular text-[52px] font-extrabold leading-[1.02] tracking-tight md:text-[60px]">
                     {session.balances.total > 0 ? formatINR(session.balances.total) : '₹0'}
                   </p>
-                  {session.balances.total > 0 && <CashStack amount={session.balances.total} className="mt-3" />}
                   {owing.length === 0 && <p className="mt-1 text-body opacity-90">{t.none}</p>}
                   {owing.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2 sm:hidden">

@@ -124,7 +124,7 @@ describe('the phone line (IVR)', () => {
 
   it('takes keypad answers and speech', async () => {
     const no = await text(post(gather, { CallSid: 'CA1', Digits: '2' })); // "nahi" to the claim-file offer
-    expect(no).toContain('जब चाहें बोलिए');
+    expect(no).toContain('जब चाहें बोलिये'); // spoken spelling: "boliye", not "bolige"
     const asked = await text(post(gather, { CallSid: 'CA1', SpeechResult: 'Ramesh ka kitna baaki hai', Confidence: '0.9' }));
     expect(asked).toContain('900 रुपये');
   });
