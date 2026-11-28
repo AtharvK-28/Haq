@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { EntryList, type EntryRow } from '@/components/EntryList';
+import { entryLine } from '@/lib/speakLines';
 import { TapToHear } from '@/components/TapToHear';
 import { totalLine } from '@/lib/speakLines';
 import { WhoBadge } from '@/components/WhoBadge';
@@ -117,6 +119,52 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   }
   const groups = new Map<string, typeof shown>();
   for (const e of shown) groups.set(e.date, [...(groups.get(e.date) ?? []), e]);
+  // Each row prepared here: one labelled amount, and everything else for the sheet it opens.
+  const row = (e: Entry): EntryRow => {
+    const c = names.get(e.contractorId);
+    const undone = voided.has(e.id);
+    const detail = noteDetail(e, lang);
+    const owed = left.get(e.id) ?? 0;
+    const name = c ? whoName(c, lang) : '';
+    let chip: EntryRow['chip'];
+    let sub = detail;
+    const details: Array<[string, string]> = [[t3(lang, 'तारीख', 'तारीख', 'Date'), dayLabel(e.date, today, lang)]];
+    if (undone) chip = { text: t3(lang, 'हटाई गई', 'काढली', 'Undone'), tone: 'danger' };
+    else if (e.kind === 'work') {
+      chip = owed > 0 ? { text: `${t3(lang, 'बाकी', 'बाकी', 'owed')} ${formatINR(owed)}`, tone: 'owed' } : { text: `${t3(lang, 'पूरा मिला', 'पूर्ण मिळाले', 'paid')} ✓`, tone: 'paid' };
+      sub = [e.site, `${t3(lang, 'तय', 'ठरले', 'agreed')} ${formatINR(e.agreed)} · ${t3(lang, 'मिले', 'मिळाले', 'got')} ${formatINR(e.paid)}`, detail].filter(Boolean).join(' · ');
+      details.push([t3(lang, 'तय', 'ठरले', 'Agreed'), formatINR(e.agreed)], [t3(lang, 'उस दिन मिले', 'त्या दिवशी मिळाले', 'Paid that day'), formatINR(e.paid)], [t3(lang, 'अभी बाकी', 'आता बाकी', 'Still owed'), formatINR(owed)]);
+      if (e.site) details.push([t3(lang, 'साइट', 'साइट', 'Site'), e.site]);
+    } else if (e.kind === 'payment') {
+      chip = e.advance ? { text: `${t3(lang, 'एडवांस', 'उचल', 'advance')} ${formatINR(e.paid)}`, tone: 'warning' } : { text: `+${formatINR(e.paid)} ${t3(lang, 'मिले', 'मिळाले', 'got')}`, tone: 'paid' };
+      sub = kindLabel(e, lang);
+      details.push([t3(lang, 'मिले', 'मिळाले', 'Received'), formatINR(e.paid)]);
+    } else if (e.amount !== undefined && (e.kind === 'promise' || e.kind === 'deduction' || e.kind === 'saving' || e.kind === 'goal')) {
+      chip = { text: formatINR(e.amount), tone: e.kind === 'deduction' ? 'owed' : 'muted' };
+      sub = [kindLabel(e, lang), detail].filter(Boolean).join(' · ');
+    } else {
+      sub = e.kind === 'nowork' ? detail : [kindLabel(e, lang), detail].filter(Boolean).join(' · ');
+    }
+    return {
+      id: e.id,
+      kind: e.kind,
+      ...(e.advance ? { advance: true } : {}),
+      ...(c ? { who: { id: c.id, name: c.name, aliases: c.aliases } } : {}),
+      title: e.kind === 'nowork' || !name ? kindLabel(e, lang) : name,
+      sub,
+      ...(chip ? { chip } : {}),
+      undone,
+      corroborated: undone ? 0 : corr.get(e.id) ?? 0,
+      witnesses: undone ? [] : witnesses.get(e.id) ?? [],
+      speech: entryLine(e, c, lang, today),
+      words: e.transcript,
+      details,
+      photos: photos.get(e.id) ?? [],
+      ...(e.audioUrl && !undone ? { audioUrl: e.audioUrl } : {}),
+      canPhoto: !undone && e.kind !== 'nowork' && !!c,
+    };
+  };
+  const rowGroups = [...groups.entries()].map(([date, list]) => ({ label: dayLabel(date, today, lang), rows: list.map(row) }));
 
   return (
     <PageBody>
@@ -231,82 +279,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       )}
 
       <section aria-label="Entries" className="flex flex-col gap-5">
-        {[...groups.entries()].map(([date, list]) => (
-          <div key={date}>
-            <h3 className="mb-2 text-label uppercase text-muted">{dayLabel(date, today, lang)}</h3>
-            <ul className="flex flex-col gap-2">
-              {list.map((e) => {
-                const c = names.get(e.contractorId);
-                const isPay = e.kind === 'payment';
-                const money = isMoney(e);
-                const undone = voided.has(e.id);
-                const look = KIND_LOOK[e.kind] ?? WORK_LOOK;
-                const Icon = undone ? Undo2 : isPay && e.advance ? HandCoins : look.icon;
-                const detail = noteDetail(e, lang);
-                return (
-                  <li key={e.id} className={`flex items-center gap-3 rounded-lg bg-surface p-3 shadow-card ${undone ? 'opacity-60' : ''}`}>
-                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md ${undone ? 'bg-surface-2 text-muted' : look.tone}`}>
-                      <Icon size={20} strokeWidth={1.75} aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">
-                        {e.kind === 'nowork' ? kindLabel(e, lang) : c ? whoName(c, lang) : '—'}
-                        {e.kind !== 'nowork' && <span className="font-normal text-muted"> · {kindLabel(e, lang)}</span>}
-                      </p>
-                      <p className={`tabular text-caption text-muted ${undone ? 'line-through' : ''}`}>
-                        {!money ? (
-                          detail || '\u00a0'
-                        ) : isPay ? (
-                          <>
-                            {t3(lang, 'मिले', 'मिळाले', 'received')} <span className="font-semibold text-paid">{formatINR(e.paid)}</span>
-                          </>
-                        ) : (
-                          <>
-                            {t3(lang, 'तय', 'ठरले', 'agreed')} {formatINR(e.agreed)} · {t3(lang, 'मिले', 'मिळाले', 'received')} {formatINR(e.paid)}
-                            {detail && <> · {detail}</>}
-                          </>
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {!undone && (corr.get(e.id) ?? 0) > 0 && (
-                        <span
-                          className="flex items-center gap-1 rounded-sm bg-info-soft px-1.5 py-0.5 text-caption font-semibold text-info"
-                          title={t3(lang, 'साथियों ने भी यही दिन दर्ज किया', 'सहकाऱ्यांनीही हाच दिवस नोंदवला', 'Co-workers recorded the same day')}
-                        >
-                          <Users size={14} aria-hidden /> {corr.get(e.id)}
-                          <span className="sr-only"> co-workers recorded the same day</span>
-                        </span>
-                      )}
-                      {!undone && witnesses.get(e.id)?.map((n) => (
-                        <span
-                          key={n}
-                          className="flex items-center gap-1 rounded-sm bg-success-soft px-1.5 py-0.5 text-caption font-semibold text-success"
-                          title={t3(lang, `${n} ने गवाही दी`, `${n} यांनी साक्ष दिली`, `${n} confirmed this day`)}
-                        >
-                          <BadgeCheck size={14} aria-hidden /> {n}
-                        </span>
-                      ))}
-                      {undone ? (
-                        <StatusPill variant="danger" label={{ deva: 'हटाई गई', roman: 'Undone' }} />
-                      ) : (
-                        e.kind === 'work' && <span className={`tabular text-body-lg font-bold ${e.agreed - e.paid > 0 ? 'text-owed' : 'text-success'}`}>{formatINR(e.agreed - e.paid)}</span>
-                      )}
-                      {photos.get(e.id)?.map((h) => (
-                        <a key={h} href={`/api/photo/${h}`} target="_blank" rel="noopener" title={`Sealed photo · SHA-256 ${h.slice(0, 12)}…`}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/api/photo/${h}`} alt={t3(lang, 'फ़ोटो सबूत', 'फोटो पुरावा', 'Photo proof')} className="h-12 w-12 rounded-md object-cover" />
-                        </a>
-                      ))}
-                      {!undone && e.kind !== 'nowork' && <PhotoButton entryId={e.id} />}
-                      {e.audioUrl && !undone && <AudioButton url={e.audioUrl} />}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        <EntryList groups={rowGroups} contractors={s.contractors} lang={lang} />
         {hidden > 0 && (
           <Link href="/diary?all=1" className="press self-center rounded-full bg-surface-2 px-5 py-3 font-semibold hover:text-primary">
             {t3(lang, `पुरानी ${hidden} एंट्री दिखाएँ`, `जुन्या ${hidden} नोंदी दाखवा`, `Show ${hidden} older entries`)}
