@@ -1,6 +1,7 @@
 // Run the Telegram bot against a local app, without a public URL (long polling).
 //
-//   TELEGRAM_BOT_TOKEN=… TELEGRAM_WEBHOOK_SECRET=… node scripts/telegram-poll.mjs [http://localhost:3000]
+//   npm run telegram                (reads TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET from .env)
+//   npm run telegram -- http://host:port   (another app address; default http://localhost:3000)
 //
 // It fetches updates from Telegram, hands each one to the app's /api/telegram (the same route a
 // webhook would call), and sends back the reply the app returns. Nothing is logged about messages.

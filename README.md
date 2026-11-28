@@ -293,7 +293,7 @@ Copy `.env.example` to `.env` to enable upgrades. Without it, the call screen sh
 
 1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token it gives you.
 2. In `.env`: `TELEGRAM_BOT_TOKEN=<that token>` and `TELEGRAM_WEBHOOK_SECRET=<16+ random characters>`.
-3. Run the app (`npm run dev` or Docker), then in another terminal: `npm run telegram` (reads the same `.env` values from your shell; no public URL needed).
+3. Run the app (`npm run dev` or `docker compose up --build`; both read `.env`), then in another terminal: `npm run telegram` (it reads `.env` too; no public URL needed).
 4. Open your bot in Telegram, tap **Start**, then **📱 मेरा नंबर भेजिए**, and type a day of work.
 
 For a deployed server instead of polling: `https://api.telegram.org/bot<token>/setWebhook?url=https://<your-host>/api/telegram&secret_token=<secret>`.

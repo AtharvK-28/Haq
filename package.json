@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "next lint",
-    "telegram": "node scripts/telegram-poll.mjs"
+    "telegram": "node --env-file-if-exists=.env scripts/telegram-poll.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
