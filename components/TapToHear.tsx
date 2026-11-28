@@ -16,7 +16,7 @@ export function hear(text: Bilingual, lang: Lang): void {
 }
 
 /** Wraps a number (or any line) so tapping it reads it aloud, for a worker who can't read it. */
-export function TapToHear({ text, lang, children, className = '' }: { text: Bilingual; lang: Lang; children: React.ReactNode; className?: string }) {
+export function TapToHear({ text, lang, children, className = '', icon = true }: { text: Bilingual; lang: Lang; children: React.ReactNode; className?: string; icon?: boolean }) {
   return (
     <button
       type="button"
@@ -25,9 +25,9 @@ export function TapToHear({ text, lang, children, className = '' }: { text: Bili
       className={`press group inline-flex items-center gap-2 rounded-md text-left ${className}`}
     >
       {children}
-      <span className="no-print flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 opacity-80 group-hover:opacity-100" aria-hidden>
+      {icon && <span className="no-print flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 opacity-80 group-hover:opacity-100" aria-hidden>
         <Volume2 size={18} />
-      </span>
+      </span>}
     </button>
   );
 }

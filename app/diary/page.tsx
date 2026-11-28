@@ -5,7 +5,7 @@ import { WhoBadge } from '@/components/WhoBadge';
 import { whoName } from '@/lib/who';
 import { displayPhone } from '@/lib/phone';
 import type { Metadata } from 'next';
-import { AlertTriangle, BadgeCheck, Gavel, PiggyBank, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
+import { BrickWall as BrickWallIcon, CalendarDays, CalendarRange, AlertTriangle, BadgeCheck, Gavel, PiggyBank, Ban, Bandage, Handshake, Banknote, BookOpen, CalendarClock, CalendarX, FileSignature, FileText, HandCoins, HardHat, Scissors, Undo2, Users } from 'lucide-react';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { daysBetween, formatINR, OVERDUE_DAYS, unpaidSince, voidedIds } from '@/lib/money';
@@ -63,7 +63,7 @@ const KIND_LOOK: Partial<Record<Entry['kind'], Look>> = {
   saving: { icon: PiggyBank, tone: 'bg-success-soft text-success' },
 };
 
-export default async function DiaryPage({ searchParams }: { searchParams: { phone?: string; lang?: string; all?: string } }) {
+export default async function DiaryPage({ searchParams }: { searchParams: { phone?: string; lang?: string; all?: string; view?: string } }) {
   const { db, session: s, lang, phone } = await pageContext(searchParams);
   const today = todayIST();
   const rl = replyLang(lang);
@@ -88,6 +88,8 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
   const code = verifyChain(chainOf(db, s.worker.id)).code;
   const wd = workDays(s.entries, s.contractors, today, corr);
   const showAll = searchParams.all === '1';
+  // Three views of one diary: the days (default), the month, the wall.
+  const view = searchParams.view === 'month' || searchParams.view === 'wall' ? searchParams.view : 'days';
   const cutoff = addDays(today, -RECENT_DAYS);
   // Photos are shown on the entry they are proof for, not as entries of their own.
   const photos = new Map<string, string[]>();
@@ -121,11 +123,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
       <PageHeader
         deva="डायरी"
         roman="Diary"
-        sub={
-          <>
-            {s.worker.name} · <span className="tabular">{displayPhone(s.worker.phone)}</span>
-          </>
-        }
+        sub={s.worker.name}
         actions={
           <Link href="/papers" className="press flex min-h-12 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-on-primary hover:bg-primary-hover">
             <FileText size={18} aria-hidden /> {t3(lang, 'रिकॉर्ड और पत्र', 'रेकॉर्ड आणि अर्ज', 'Records & letters')}
@@ -151,15 +149,12 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
               {wd.eligible && <BadgeCheck size={20} aria-label={`${WELFARE_DAYS}+ days: welfare-ready`} />}
             </dd>
           </div>
-          <div>
-            <dt className="text-caption opacity-80">{t3(lang, 'ठेकेदार', 'ठेकेदार', 'Contractors')}</dt>
-            <dd className="tabular text-h2">{s.contractors.length}</dd>
-          </div>
         </dl>
       </section>
 
-      <section aria-label="Balances by contractor" className="grid gap-4 md:grid-cols-2">
-        {s.balances.byContractor.map((b, i) => {
+      {/* Who owes what: one tap reads it aloud. The papers for each are in Papers. */}
+      <section aria-label={t3(lang, 'किसका कितना बाकी', 'कोणाकडे किती बाकी', 'Owed by each contractor')} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {s.balances.byContractor.map((b) => {
           const c = names.get(b.id);
           const contractor = { roman: b.name, deva: devaName(b.name, c?.aliases) };
           const since = unpaidSince(s.entries, b.id);
@@ -169,67 +164,65 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
               ? renderReply('balanceOne', { contractor, total: formatINR(b.balance), days: countWord(b.days, rl) }, rl)
               : renderReply('balanceOneZero', { contractor }, rl);
           return (
-            <article key={b.id} className={`rise rise-${Math.min(4, i + 2)} flex flex-col gap-3 rounded-xl bg-surface p-5 shadow-card`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  {c && <WhoBadge c={c} contractors={s.contractors} lang={lang} size="lg" />}
-                  <div className="min-w-0">
-                    <h2 className="truncate text-h2">{c ? whoName(c, lang) : b.name}</h2>
-                    {b.site && <p className="text-caption text-muted">{b.site}</p>}
-                  </div>
-                </div>
-                {age >= OVERDUE_DAYS && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-sm bg-warning-soft px-2 py-1 text-caption font-semibold text-warning">
-                    <AlertTriangle size={14} aria-hidden /> {age} {t3(lang, 'दिन', 'दिवस', 'days')}
-                  </span>
-                )}
-              </div>
-              {b.balance > 0 ? (
-                <div>
-                  <p className="tabular text-[40px] font-extrabold leading-none tracking-tight text-owed">{formatINR(b.balance)}</p>
-                  <p className="mt-1 text-body text-muted">
-                    {t3(lang, `${b.days} दिन का बाकी`, `${b.days} दिवसांचे बाकी`, `owed for ${b.days} day${b.days === 1 ? '' : 's'}`)}
-                    {age > 0 && ` · ${t3(lang, `सबसे पुराना ${age} दिन`, `सर्वात जुने ${age} दिवस`, `oldest ${age} days`)}`}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-h2 text-success">✓ {t3(lang, 'सब चुकता', 'सगळं चुकतं', 'All paid')}</p>
-              )}
-              <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                <SpeakButton text={line} lang={lang} />
-                <Link href={`/record?contractor=${b.id}`} className="press flex min-h-12 items-center gap-1.5 rounded-md bg-surface-2 px-3 font-semibold hover:text-primary">
-                  <FileText size={18} aria-hidden /> {t3(lang, 'रिकॉर्ड', 'रेकॉर्ड', 'Record')}
-                </Link>
-                {b.balance > 0 && (
-                  <Link href={`/complaint?contractor=${b.id}`} className="press flex min-h-12 items-center gap-1.5 rounded-md bg-surface-2 px-3 font-semibold hover:text-primary">
-                    <FileSignature size={18} aria-hidden /> {t3(lang, 'शिकायत', 'तक्रार', 'Complaint')}
-                  </Link>
-                )}
-              </div>
-            </article>
+            <TapToHear key={b.id} lang={lang} text={line} icon={false} className="shrink-0 rounded-full bg-surface py-1.5 pl-1.5 pr-4 shadow-card">
+              {c && <WhoBadge c={c} contractors={s.contractors} lang={lang} size="sm" />}
+              <span className="flex flex-col leading-tight">
+                <span className="text-body font-semibold">{c ? whoName(c, lang) : b.name}</span>
+                <span className={`tabular text-caption font-bold ${b.balance > 0 ? 'text-owed' : 'text-success'}`}>
+                  {b.balance > 0 ? formatINR(b.balance) : `✓ ${t3(lang, 'चुकता', 'चुकतं', 'paid')}`}
+                  {age >= OVERDUE_DAYS && <span className="ml-1.5 font-semibold text-warning">⚠ {age} {t3(lang, 'दिन', 'दिवस', 'days')}</span>}
+                </span>
+              </span>
+            </TapToHear>
           );
         })}
       </section>
 
-      <Link
-        href="/statement"
-        className={`press rise rise-2 flex items-center gap-3 rounded-lg px-4 py-3 ${wd.eligible ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}
-      >
-        <BadgeCheck size={22} className="shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 text-body">
-          <span className="font-semibold">
-            {wd.eligible
-              ? t3(lang, `${wd.days} दिन काम: वेलफ़ेयर बोर्ड के ${WELFARE_DAYS} दिन पूरे`, `${wd.days} दिवस काम: कल्याण मंडळाचे ${WELFARE_DAYS} दिवस पूर्ण`, `${wd.days} work days: meets the welfare board's ${WELFARE_DAYS}`)
-              : t3(lang, `${wd.days} दिन काम: ${wd.left} दिन और चाहिए`, `${wd.days} दिवस काम: अजून ${wd.left} दिवस हवेत`, `${wd.days} work days: ${wd.left} more needed`)}
-          </span>
-          <span className="text-text opacity-80"> · {t3(lang, 'प्रमाण पत्र देखें', 'प्रमाणपत्र पहा', 'see the statement')}</span>
-        </span>
-      </Link>
+      <nav aria-label={t3(lang, 'डायरी देखें', 'डायरी पाहा', 'Diary views')} className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+        {(
+          [
+            ['days', t3(lang, 'दिन', 'दिवस', 'Days'), CalendarDays],
+            ['month', t3(lang, 'महीना', 'महिना', 'Month'), CalendarRange],
+            ['wall', t3(lang, 'दीवार', 'भिंत', 'Wall'), BrickWallIcon],
+          ] as const
+        ).map(([v, label, Icon]) => (
+          <Link
+            key={v}
+            href={v === 'days' ? '/diary' : `/diary?view=${v}`}
+            aria-current={view === v ? 'page' : undefined}
+            className={`press flex min-h-12 items-center justify-center gap-2 rounded-lg text-body font-semibold ${view === v ? 'bg-surface text-primary shadow-card' : 'text-muted hover:text-text'}`}
+          >
+            <Icon size={18} aria-hidden /> {label}
+          </Link>
+        ))}
+      </nav>
 
-      <BrickWall bricks={bricks} lang={lang} />
-      <GoalCard progress={goalProgress(s.entries, today)} saved={savedTotal(s.entries)} lang={lang} />
-      <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code, url: verifyUrlFor(code) }} lang={lang} />
+      {view === 'month' && <MonthCalendar months={months} lines={lines} today={today} lang={lang} />}
 
+      {view === 'wall' && (
+        <>
+          <Link
+            href="/statement"
+            className={`press flex items-center gap-3 rounded-lg px-4 py-3 ${wd.eligible ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}
+          >
+            <BadgeCheck size={22} className="shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 text-body">
+              <span className="font-semibold">
+                {wd.eligible
+                  ? t3(lang, `${wd.days} दिन काम: वेलफ़ेयर बोर्ड के ${WELFARE_DAYS} दिन पूरे`, `${wd.days} दिवस काम: कल्याण मंडळाचे ${WELFARE_DAYS} दिवस पूर्ण`, `${wd.days} work days: meets the welfare board's ${WELFARE_DAYS}`)
+                  : t3(lang, `${wd.days} दिन काम: ${wd.left} दिन और चाहिए`, `${wd.days} दिवस काम: अजून ${wd.left} दिवस हवेत`, `${wd.days} work days: ${wd.left} more needed`)}
+              </span>
+              <span className="text-text opacity-80"> · {t3(lang, 'प्रमाण पत्र देखें', 'प्रमाणपत्र पहा', 'see the statement')}</span>
+            </span>
+          </Link>
+          <BrickWall bricks={bricks} lang={lang} />
+          <GoalCard progress={goalProgress(s.entries, today)} saved={savedTotal(s.entries)} lang={lang} />
+          <HisaabCard data={{ name: s.worker.name, bricks, owed: s.balances.total, code, url: verifyUrlFor(code) }} lang={lang} />
+        </>
+      )}
+
+      {view === 'days' && (
+      <>
       {s.drafts.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 rounded-md bg-info-soft px-4 py-3 text-body">
           <StatusPill variant="info" />
@@ -237,10 +230,7 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
         </p>
       )}
 
-      <MonthCalendar months={months} lines={lines} today={today} lang={lang} />
-
       <section aria-label="Entries" className="flex flex-col gap-5">
-        <h2 className="text-h2">{t3(lang, 'सब एंट्री', 'सर्व नोंदी', 'All entries')}</h2>
         {[...groups.entries()].map(([date, list]) => (
           <div key={date}>
             <h3 className="mb-2 text-label uppercase text-muted">{dayLabel(date, today, lang)}</h3>
@@ -323,6 +313,8 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
           </Link>
         )}
       </section>
+      </>
+      )}
     </PageBody>
   );
 }
