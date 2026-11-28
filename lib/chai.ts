@@ -25,6 +25,8 @@ const HI: Bilingual[] = [
   { deva: 'एक-एक दिन जोड़ के देखो, मेहनत की दीवार को देखो।', roman: 'Ek-ek din jod ke dekho, mehnat ki deewar ko dekho.' },
   { deva: 'यूनियन में नाम लिखाओ, अकेले में मत घबराओ।', roman: 'Union mein naam likhao, akele mein mat ghabrao.' },
   { deva: 'पैसा आज का आज गिनाओ, ग़लती हो तो तुरंत बताओ।', roman: 'Paisa aaj ka aaj ginao, galti ho to turant batao.' },
+  // Code on Wages, 2019, s. 17(1)(i): a worker engaged on a daily basis is paid at the end of the shift.
+  { deva: 'दिहाड़ी का दाम उसी शाम: शिफ़्ट ख़त्म होते ही, यही क़ानून।', roman: 'Dihaadi ka daam usi shaam: shift khatm hote hi, yahi kanoon.' },
 ];
 
 const MR: Bilingual[] = [
@@ -44,6 +46,7 @@ const MR: Bilingual[] = [
   { deva: 'पैसे कापले? विचारा का, किती आणि केव्हा, लिहून ठेवा जरा।', roman: 'Paise kaple? Vichara ka, kiti ani kevha, lihun theva jara.' },
   { deva: 'हक्क मागणं गुन्हा नाही, तक्रार करणं पाप नाही।', roman: 'Hakka magna gunha nahi, takrar karna paap nahi.' },
   { deva: 'एकेक दिवस जोडत जा, मेहनतीची भिंत बघत जा।', roman: 'Ekek divas jodat ja, mehnatichi bhint baghat ja.' },
+  { deva: 'रोजंदारीचा दाम त्याच संध्याकाळी: शिफ्ट संपताच, असा कायदा।', roman: 'Rojandaricha daam tyach sandhyakali: shift samptach, asa kayda.' },
 ];
 
 /** English: the Hindi line stays underneath in captions. */
@@ -68,6 +71,7 @@ const EN_TEXT: string[] = [
   'Add up your days one by one, and look at the wall you built.',
   'Join the union; you are not alone.',
   'Count your money the same day, and speak up at once if it’s wrong.',
+  'A day’s wage is due that evening: the law says daily workers are paid at the end of the shift.',
 ];
 
 /** Lines for a language (English pairs with the Hindi line). */
