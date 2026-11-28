@@ -16,7 +16,7 @@ export type Keyword =
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
   | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW'
-  | 'SQFT' | 'RFT' | 'PER';
+  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -156,6 +156,8 @@ kw('HOURS', 'घंटे घंटा ghante ghanta तास taas tas hours ho
 kw('SQFT', 'sqft ft फुट फूट फीट foot feet fut phoot फुटाला futala');
 kw('RFT', 'rft');
 kw('PER', 'per प्रति prati');
+// India Labourline: "helpline pe kya bolun?"
+kw('HELPLINE', 'helpline हेल्पलाइन हेल्पलाईन labourline लेबरलाइन लेबरलाईन helplinela हेल्पलाइनला हेल्पलाईनला लेबरलाइनला helplinevar हेल्पलाइनवर');
 
 kw('NO', 'didn didnt');
 
@@ -219,6 +221,7 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\bhow many\b/g, 'kitna'],
   [/\bkya kya kar sakte ho\b|\bkya kar sakte ho\b|क्या क्या कर सकते हो|क्या कर सकते हो|काय काय करू शकता|काय करू शकता|\bwhat can you do\b/g, 'madad'],
   [/\bper day\b|\ba day\b|\beach day\b|\bevery day\b/g, 'roz'],
+  [/\blabou?r line\b|लेबर लाइन|लेबर लाईन|\bhelp line\b|हेल्प लाइन/g, 'helpline'],
   [/\brunning (foot|feet|fut|phoot)\b|\br\.?\s?ft\b|रनिंग (फुट|फूट|फीट)/g, 'rft'],
   [/\bsq\.?\s?(ft|feet|foot)\b|\bsquare (foot|feet|fit|fut|phoot)\b|स्क्वेयर (फुट|फूट|फीट)|स्क्वायर (फुट|फूट|फीट)|स्क्वेअर (फुट|फूट|फीट)|स्क्वेर (फुट|फूट|फीट)|चौरस (फुट|फूट|फीट)|वर्ग (फुट|फूट|फीट)|\bchauras (foot|fut|phoot)\b/g, 'sqft'],
 ];

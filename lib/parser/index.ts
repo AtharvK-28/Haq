@@ -158,7 +158,7 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     const due = hearing ? extractDueDate(tokens, ctx.today) : { date: undefined };
     if (due.date) fields.dueDate = due.date;
     if (!hearing && dateWasSaid(tokens)) fields.date = extractDate(tokens, ctx.today);
-    const w = tokens.flatMap((t) => (t.kind === 'word' ? [t.raw] : []));
+    const w = tokens.map((t) => t.raw);
     const any = (list: string[]) => w.some((x) => list.includes(x));
     if (any(['labour', 'labor', 'लेबर', 'श्रम', 'shram', 'कामगार', 'kamgar', 'आयुक्त', 'commissioner'])) fields.office = 'labour';
     else if (any(['union', 'यूनियन', 'युनियन', 'sangathan', 'संगठन', 'संघटना', 'sanghatana'])) fields.office = 'union';
@@ -238,7 +238,7 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     fields.lang = lang;
   }
 
-  if (intent === 'ASK_BALANCE' || intent === 'MAKE_RECORD' || intent === 'SUMMARY') resolveContractor(false);
+  if (intent === 'ASK_BALANCE' || intent === 'MAKE_RECORD' || intent === 'SUMMARY' || intent === 'HELPLINE') resolveContractor(false);
   if (intent === 'SUMMARY') fields.period = extractPeriod(tokens);
   if (intent === 'COMPLAINT') resolveContractor(false);
   if (intent === 'UNION_SHARE') fields.share = !tokens.some((t) => t.kind === 'kw' && (t.kw === 'OFF' || t.kw === 'NO'));

@@ -20,6 +20,7 @@ import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
 import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
 import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
 import { workDays } from '../workdays';
+import { caseFacts, caseLines, oldestCase } from '../caseSummary';
 import {
   checkExtra, countWord, dateWord, dueWord, joinNames, weekdayWord, periodWord, renderReply, replyLang, sitePlace, withContractor, workExtra,
   type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars,
@@ -938,6 +939,16 @@ function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[]
   return { state: { ...base, mode: 'AWAIT_COMMAND' }, effects: [example ?? greet, ...wish, ...nudges, LISTEN] };
 }
 
+/** "Helpline pe kya bolun?": the case against the named (or the longest-unpaid) contractor, to say on the call. */
+function helplineCase(s: DialogState, p: ParseResult): Step {
+  const named = p.match?.status === 'auto' ? byId(s, p.match.id) : undefined;
+  const c = named ?? oldestCase(s.entries, s.contractors, s.today);
+  const facts = c ? caseFacts(s.entries, c, s.today) : undefined;
+  if (!c || !facts || !s.worker) return reply(s, [say(s, 'caseNothing')]);
+  const lines = caseLines(facts, { name: workerName(s.worker), contractor: savedContractorVar(c) }, replyLang(s.lang), s.today);
+  return reply(s, [say(s, 'caseIntro'), ...lines.map((l) => say(s, l.key, l.vars)), say(s, 'caseNumber'), { type: 'openClaim', contractorId: c.id }]);
+}
+
 /** Days of work saved before the call stops guiding by default. */
 export const GUIDED_UNTIL = 3;
 /** Below this many saved days, the opening prompt carries an example in the worker's own words. */
@@ -1423,6 +1434,8 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return askUndo(s);
     case 'COMPLAINT':
       return complaint(s, p);
+    case 'HELPLINE':
+      return helplineCase(s, p);
     case 'SET_PIN':
       return { state: { ...s, mode: 'NEW_PIN', pendingPin: undefined }, effects: [say(s, 'askNewPin'), LISTEN] };
     case 'WORKDAYS': {
@@ -2128,7 +2141,7 @@ const GUIDED_ANSWERS: Intent[] = ['LOG_WORK', 'UNKNOWN', 'GIVE_NAME', 'CORRECTIO
 
 /** Questions that can be asked in the middle of an entry; the entry carries on afterwards. */
 const SIDE_QUESTIONS: Intent[] = [
-  'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
+  'HELPLINE', 'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
 ];
 
 function slotAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {

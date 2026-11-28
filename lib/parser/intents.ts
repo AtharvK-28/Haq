@@ -66,6 +66,10 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "bank ka SMS aaya" / "paise ka message aaya"
   if (has('SMS') && nums === 0 && tokens.length <= 7) return 'SMS_HELP';
 
+  // "helpline pe kya bolun?" / "labour line ko kya bataun": the case to say on the call
+  // ("do" in "what do I tell" is a number word, so money words decide, not the count of numbers)
+  if (has('HELPLINE') && !has('COMPLAINT') && !has('HEARING') && !has('TAY') && !has('MILE') && !has('DIYE')) return 'HELPLINE';
+
   // "kya kya kar sakte ho?", "madad"
   if (has('HELP') && short && nums === 0) return 'HELP';
 

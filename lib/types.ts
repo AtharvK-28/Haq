@@ -103,6 +103,8 @@ export interface Contractor {
   name: string; // Roman display name, e.g. "Ramesh"
   aliases: string[]; // e.g. ["rameshji", "रमेश"]
   defaultSite?: string;
+  /** The builder or company whose site it is (the principal employer), as the worker said it. */
+  builder?: string;
 }
 
 /**
@@ -210,6 +212,8 @@ export interface DB {
 }
 
 export type Intent =
+  /** "Helpline pe kya bolun?": the case, read out to say on the call. */
+  | 'HELPLINE'
   | 'LOG_WORK'
   | 'LOG_PAYMENT'
   | 'ASK_BALANCE'

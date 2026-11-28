@@ -113,7 +113,7 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
             </Link>
           </div>
 
-          {s.balances.total > 0 && <HelplineCard lang={lang} className="rise rise-2" />}
+          {s.balances.total > 0 && <HelplineCard lang={lang} className="rise rise-2" scriptHref="/claim" />}
 
           <section className="grid gap-4 md:grid-cols-2">
             {s.balances.byContractor.map((b, i) => {

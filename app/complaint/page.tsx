@@ -147,7 +147,7 @@ export default async function ComplaintPage({ searchParams }: { searchParams: { 
         </div>
       </article>
 
-      <HelplineCard lang={lang} className="mx-auto mt-6 w-full max-w-[760px]" />
+      <HelplineCard lang={lang} className="mx-auto mt-6 w-full max-w-[760px]" scriptHref={`/claim?contractor=${contractor.id}`} />
     </PageBody>
   );
 }

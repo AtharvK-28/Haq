@@ -19,6 +19,11 @@ import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
 import { DocActions } from '@/components/DocActions';
 import { HelplineCard } from '@/components/HelplineCard';
+import { TapToHear } from '@/components/TapToHear';
+import { caseFacts, caseLines } from '@/lib/caseSummary';
+import { renderReply } from '@/lib/dialog/replies';
+import { devaName } from '@/lib/parser';
+import { PhoneCall } from 'lucide-react';
 import type { Lang } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -77,6 +82,15 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
   const proto = headers().get('x-forwarded-proto') ?? 'http';
   const verifyUrl = `${proto}://${host}/verify?code=${check.code}`;
 
+  // What to say on the helpline call: the same lines the call reads out ("helpline pe kya bolun?").
+  const caseF = caseFacts(chain, contractor, today);
+  const say = caseF
+    ? caseLines(caseF, { name: { roman: raw.name, deva: raw.nameDeva ?? devaName(raw.name) }, contractor: { roman: contractor.name, deva: devaName(contractor.name, contractor.aliases) } }, lang, today).map((l) =>
+        renderReply(l.key, l.vars, lang),
+      )
+    : [];
+  const sayAll = { deva: say.map((l) => l.deva).join(' '), roman: say.map((l) => l.roman).join(' ') };
+
   const facts: Array<[string, string, string?]> = [
     [t3(lang, 'कुल बकाया', 'एकूण थकबाकी', 'Owed'), formatINR(Math.max(0, b.balance)), 'text-owed'],
     ...(b.balance < 0 ? ([[t3(lang, 'एडवांस बाकी (पेशगी)', 'उचल बाकी', 'Advance outstanding'), formatINR(-b.balance), 'text-warning']] as Array<[string, string, string]>) : []),
@@ -121,6 +135,26 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
             {letter.principalHint}
           </div>
         </header>
+
+        {say.length > 0 && (
+          <section className="mt-5 rounded-md border-2 border-info p-4" aria-label={t3(lang, 'फ़ोन पर यह बोलिए', 'फोनवर असं सांगा', 'What to say on the helpline call')}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-body-lg font-bold">
+                <PhoneCall size={18} className="text-info" aria-hidden />
+                {t3(lang, 'हेल्पलाइन पर फ़ोन करके यह बोलिए', 'हेल्पलाइनला फोन करून असं सांगा', 'Call the helpline and say this')}
+              </h2>
+              <TapToHear text={sayAll} lang={lang} className="no-print rounded-full bg-info px-3 py-1 font-semibold text-on-primary">
+                {t3(lang, 'सुनिए', 'ऐका', 'Listen')}
+              </TapToHear>
+            </div>
+            <ol className="mt-2 flex list-decimal flex-col gap-1 pl-6 text-body-lg leading-snug">
+              {say.map((l) => (
+                <li key={l.roman}>{lang === 'en' ? l.roman : l.deva}</li>
+              ))}
+            </ol>
+            <p className="mt-2 text-caption text-ink-muted">India Labourline · 1800 833 9020 · {t3(lang, 'मुफ़्त कॉल', 'मोफत फोन', 'free call')}</p>
+          </section>
+        )}
 
         <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {facts.map(([k, v, tone]) => (
