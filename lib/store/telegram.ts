@@ -14,6 +14,8 @@ import { mutateDB, readDB } from './db';
 import { normalizePhone, workerByPhone } from './queries';
 import { run, startCall, step, type IvrCall, type Out } from './ivr';
 import type { Lang } from '../types';
+import { STT_MAX_SECONDS, sttAvailable, transcribe } from '../speech/serverStt';
+import { botToken, tgDownload } from './telegramApi';
 
 export interface TgUser {
   id: number;
@@ -25,6 +27,14 @@ export interface TgMessage {
   chat: { id: number; type: string };
   text?: string;
   contact?: { phone_number: string; user_id?: number };
+  /** A voice note (or an audio file): transcribed when SARVAM_API_KEY and the bot token are set. */
+  voice?: TgAudio;
+  audio?: TgAudio;
+}
+export interface TgAudio {
+  file_id: string;
+  duration: number;
+  mime_type?: string;
 }
 export interface TgUpdate {
   update_id: number;
@@ -43,7 +53,7 @@ const chats = (g.__mhTg ??= new Map<string, IvrCall>());
 const CHAT_TTL_MS = 30 * 60 * 1000;
 const MAX_TEXT = 500;
 
-const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string }> = {
+const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: string; unlinked: string; yes: string; no: string; tooLong: string; unclear: string }> = {
   hi: {
     ask: 'नमस्ते! यह मज़दूरी हिसाब है: आपकी मज़दूरी की डायरी। शुरू करने के लिए नीचे “मेरा नंबर भेजिए” दबाइए। ठेकेदार से कभी संपर्क नहीं किया जाता।',
     button: '📱 मेरा नंबर भेजिए',
@@ -52,6 +62,8 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     unlinked: 'आपका नंबर इस चैट से हटा दिया। फिर से जोड़ने के लिए /start लिखिए।',
     yes: 'हाँ',
     no: 'नहीं',
+    tooLong: 'आवाज़ का संदेश 30 सेकंड से छोटा भेजिए, या लिखकर भेजिए।',
+    unclear: 'आवाज़ साफ़ नहीं आई। फिर से बोलकर भेजिए, या लिखिए।',
   },
   mr: {
     ask: 'नमस्कार! हा मजुरी हिशोब आहे: तुमची मजुरीची डायरी. सुरू करण्यासाठी खाली “माझा नंबर पाठवा” दाबा. ठेकेदाराशी कधीही संपर्क केला जात नाही.',
@@ -61,6 +73,8 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     unlinked: 'तुमचा नंबर या चॅटमधून काढला. पुन्हा जोडण्यासाठी /start लिहा.',
     yes: 'हो',
     no: 'नाही',
+    tooLong: 'आवाजाचा संदेश 30 सेकंदांपेक्षा लहान पाठवा, किंवा लिहून पाठवा.',
+    unclear: 'आवाज स्पष्ट आला नाही. पुन्हा बोलून पाठवा, किंवा लिहा.',
   },
   en: {
     ask: 'Hello! This is Mazdoori Hisaab, your wage diary. To start, tap “Share my number” below. The contractor is never contacted.',
@@ -70,6 +84,8 @@ const T: Record<Lang, { ask: string; button: string; ownOnly: string; textOnly: 
     unlinked: 'Your number is unlinked from this chat. Type /start to link it again.',
     yes: 'Yes',
     no: 'No',
+    tooLong: 'Please keep voice notes under 30 seconds, or type it.',
+    unclear: 'I couldn’t make that out. Please send it again, or type it.',
   },
 };
 
@@ -172,12 +188,28 @@ export async function telegramUpdate(u: TgUpdate): Promise<TgReply | null> {
     return message(chatId, esc(T[lang].unlinked));
   }
   if (!phone) return askNumber(chatId, lang);
+  const audio = m.voice ?? m.audio;
+  if (audio) return voiceNote(chatId, phone, audio, lang);
   if (text.startsWith('/start')) {
     chats.delete(key);
     return converse(chatId, phone, '');
   }
   if (!text || text.startsWith('/')) return message(chatId, esc(T[lang].textOnly));
   return converse(chatId, phone, text);
+}
+
+/** A voice note: heard by the server (optional), shown back as heard, then the same conversation. */
+async function voiceNote(chatId: number, phone: string, audio: TgAudio, lang: Lang): Promise<TgReply> {
+  if (!sttAvailable() || !botToken()) return message(chatId, esc(T[lang].textOnly));
+  if (audio.duration > STT_MAX_SECONDS) return message(chatId, esc(T[lang].tooLong));
+  const bytes = await tgDownload(audio.file_id);
+  const heard = bytes ? await transcribe(bytes, lang, audio.mime_type ?? 'audio/ogg') : null;
+  if (!heard) return message(chatId, esc(T[lang].unclear));
+  const reply = await converse(chatId, phone, heard.slice(0, MAX_TEXT));
+  // What was heard comes first, so a wrong word is caught before the read-back is answered.
+  return { ...reply, text: `🎙️ <i>“${esc(heard.slice(0, MAX_TEXT))}”</i>
+
+${reply.text}` };
 }
 
 export function telegramChatCount(): number {
