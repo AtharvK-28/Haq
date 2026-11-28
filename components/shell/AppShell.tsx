@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, FileText, Mic, Phone, Settings2, ShieldCheck } from 'lucide-react';
+import { BookOpen, FileText, Mic, Phone, Settings2 } from 'lucide-react';
 import { Wordmark } from '../Logo';
 import { LangSwitch } from '../LangSwitch';
 import { useSettings } from './SettingsProvider';
@@ -11,13 +11,12 @@ export const NAV = [
   { href: '/', icon: Mic, deva: 'कॉल', mr: 'कॉल', roman: 'Call' },
   { href: '/diary', icon: BookOpen, deva: 'डायरी', mr: 'डायरी', roman: 'Diary' },
   { href: '/papers', icon: FileText, deva: 'कागज़', mr: 'कागद', roman: 'Papers' },
-  { href: '/verify', icon: ShieldCheck, deva: 'जाँच', mr: 'तपासणी', roman: 'Verify' },
   { href: '/settings', icon: Settings2, deva: 'सेटिंग', mr: 'सेटिंग', roman: 'Settings' },
 ] as const;
 
 function isActive(path: string, href: string): boolean {
   if (href === '/') return path === '/';
-  if (href === '/papers') return path.startsWith('/papers') || path.startsWith('/record') || path.startsWith('/complaint');
+  if (href === '/papers') return ['/papers', '/record', '/complaint', '/claim', '/statement', '/verify', '/poster', '/ledger'].some((p) => path.startsWith(p));
   return path.startsWith(href);
 }
 
@@ -80,6 +79,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/phone" className="text-caption text-muted underline-offset-4 hover:text-text hover:underline">
             Keypad phone · साधारण फ़ोन
           </Link>
+          <Link href="/verify" className="text-caption text-muted underline-offset-4 hover:text-text hover:underline">
+            Verify a record · रिकॉर्ड की जाँच
+          </Link>
           <Link href="/ledger" className="text-caption text-muted underline-offset-4 hover:text-text hover:underline">
             Public ledger · सार्वजनिक मुहर
           </Link>
@@ -104,7 +106,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Mobile bottom tab bar */}
         <nav aria-label="Main" className="no-print pb-safe fixed inset-x-0 bottom-0 z-nav border-t border-border bg-surface/95 backdrop-blur lg:hidden">
-          <ul className="mx-auto grid max-w-call grid-cols-5">
+          {/* Four things a worker does; checking a record (for officers) lives in Papers and the QR codes. */}
+          <ul className="mx-auto grid max-w-call grid-cols-4">
             {NAV.map((n) => {
               const on = isActive(path, n.href);
               return (

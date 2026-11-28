@@ -41,16 +41,17 @@ export default async function PapersPage({ searchParams }: { searchParams: { pho
       ) : (
         <>
           {check && (
-            <section className={`rise flex items-center gap-3 rounded-lg px-4 py-3 ${check.ok ? 'bg-success-soft' : 'bg-danger-soft'}`}>
+            <Link href={`/verify?code=${check.code}`} className={`press rise flex items-center gap-3 rounded-lg px-4 py-3 ${check.ok ? 'bg-success-soft' : 'bg-danger-soft'}`}>
               <ShieldCheck className={check.ok ? 'text-success' : 'text-danger'} size={24} aria-hidden />
-              <p className="text-body">
+              <p className="min-w-0 flex-1 text-body">
                 {t3(lang, 'सत्यापन कोड', 'पडताळणी कोड', 'Verification code')}: <span className="tabular font-mono font-semibold">{check.code}</span>
                 <span className="text-muted">
                   {' '}
                   · {check.ok ? t3(lang, `${check.count} एंट्री सील, कोई बदलाव नहीं`, `${check.count} नोंदी सील, बदल नाही`, `${check.count} entries sealed, none changed`) : t3(lang, 'रिकॉर्ड बदला गया है', 'रेकॉर्ड बदलला आहे', 'the record was altered')}
                 </span>
               </p>
-            </section>
+              <ArrowRight size={20} className="shrink-0 text-muted" aria-hidden />
+            </Link>
           )}
 
           {(() => {
