@@ -369,6 +369,9 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       case 'pledge':
         await api('/api/pledge', { method: 'POST', body: JSON.stringify({ phone: s.phone, key: e.key, yes: e.yes }) }).catch(() => setError('save-failed'));
         return;
+      case 'peshgiAsked':
+        await api('/api/escalate', { method: 'POST', body: JSON.stringify({ phone: s.phone, contractorId: e.contractorId, kind: 'peshgi' }) }).catch(() => undefined);
+        return;
       case 'escalate':
         await api('/api/escalate', { method: 'POST', body: JSON.stringify({ phone: s.phone, contractorId: e.contractorId, stage: e.stage }) }).catch(() => undefined);
         return;

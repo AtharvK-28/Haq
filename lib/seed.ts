@@ -96,13 +96,18 @@ const CO_WORKERS: CoWorker[] = [
   {
     // Hasn't chosen to share with the union: never appears in the union console or in corroboration.
     short: 'arjun', phone: '+919800000006', name: 'Arjun', nameDeva: 'अर्जुन', share: false,
-    recent: [['mahesh', -15, 700, 0], ['ramesh', -2, 650, 200]],
+    // Took ₹5,000 from Prakash 26 days ago; paid in full every day since, so the advance never goes down.
+    recent: [
+      ['prakash', -24, 600, 600], ['prakash', -23, 600, 600], ['prakash', -22, 600, 600], ['prakash', -21, 600, 600], ['prakash', -20, 600, 600],
+      ['prakash', -19, 600, 600], ['prakash', -18, 600, 600], ['prakash', -17, 600, 600], ['prakash', -16, 600, 600], ['prakash', -13, 600, 600],
+      ['mahesh', -15, 700, 0], ['ramesh', -2, 650, 200],
+    ],
     history: { days: 30, bosses: ['prakash'], wage: 600 },
   },
 ];
 
 /** Notes co-workers recorded about Mahesh: promises not kept, and a cut they dispute. */
-type Note = { kind: 'promise' | 'broken' | 'deduction'; boss: string; delta: number; amount?: number; due?: number; transcript: string };
+type Note = { kind: 'promise' | 'broken' | 'deduction' | 'advance'; boss: string; delta: number; amount?: number; due?: number; transcript: string };
 const CO_WORKER_NOTES: Record<string, Note[]> = {
   imran: [
     { kind: 'promise', boss: 'mahesh', delta: -14, amount: 2100, due: -10, transcript: 'महेश ने बोला शुक्रवार को देगा' },
@@ -113,6 +118,7 @@ const CO_WORKER_NOTES: Record<string, Note[]> = {
     { kind: 'broken', boss: 'mahesh', delta: -9, amount: 3500, due: -9, transcript: 'नहीं मिले' },
   ],
   lakshmi: [{ kind: 'deduction', boss: 'mahesh', delta: -14, amount: 200, transcript: 'महेश ने दो सौ काट लिए' }],
+  arjun: [{ kind: 'advance', boss: 'prakash', delta: -26, amount: 5000, transcript: 'प्रकाश से पाँच हज़ार एडवांस लिया' }],
 };
 
 function noteEntries(workerId: string, short: string, today: string): Entry[] {
@@ -123,15 +129,16 @@ function noteEntries(workerId: string, short: string, today: string): Entry[] {
       id,
       workerId,
       contractorId: `c_${short}_${n.boss}`,
-      kind: n.kind,
+      kind: n.kind === 'advance' ? 'payment' : n.kind,
       date: addDays(today, n.delta),
       agreed: 0,
-      paid: 0,
+      paid: n.kind === 'advance' ? (n.amount ?? 0) : 0,
       transcript: n.transcript,
       confirmed: true,
       createdAt: `${addDays(today, n.delta)}T19:00:00.000Z`,
     };
-    if (n.amount !== undefined) e.amount = n.amount;
+    if (n.kind === 'advance') e.advance = true;
+    else if (n.amount !== undefined) e.amount = n.amount;
     if (n.due !== undefined) e.dueDate = addDays(today, n.due);
     if (n.kind === 'promise') promiseId = id;
     if (n.kind === 'broken') e.promiseId = promiseId;

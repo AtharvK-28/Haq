@@ -29,6 +29,8 @@ export interface Worker {
   shareWithUnion?: boolean;
   /** Escalation already offered per contractor id (15 or 30 days), so it is asked once. */
   escalated?: Record<string, number>;
+  /** The peshgi question, per contractor id: the date it was last asked (asked again after 30 days). */
+  peshgiAsked?: Record<string, string>;
 }
 
 /** "Imran bhi wahan tha": a co-worker is asked, on their own next call, to confirm a day. */

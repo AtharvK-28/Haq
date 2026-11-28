@@ -13,6 +13,7 @@ import { reconcile } from '../reconcile';
 import { complaintCases, hearingNudge, openCases, paidSince } from '../complaints';
 import { goalProgress, savedOn, savedTotal, type GoalProgress } from '../savings';
 import { FESTIVAL_NAME } from '../festivals';
+import { peshgiDue, type PeshgiSignal } from '../peshgi';
 import { MAX_HOUSEHOLD, normalizePhone } from '../phone';
 import { nameSimilarity } from '../parser/fuzzy';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
@@ -96,7 +97,9 @@ export type PendingAsk =
   | CallAsk
   | { kind: 'escalate'; contractorId: string; stage: 15 | 30; owed: number; days: number }
   /** After "hisaab milao" finds a gap: make the complaint letter? (the question is part of that reply) */
-  | { kind: 'complaint'; contractorId: string };
+  | { kind: 'complaint'; contractorId: string }
+  /** An advance that never shrinks, or cuts beyond it: asked, never declared. */
+  | { kind: 'peshgi'; signal: PeshgiSignal };
 
 export interface DialogState {
   mode: Mode;
@@ -207,6 +210,8 @@ export type Effect =
   /** Check a spoken PIN with the server; it answers with UNLOCKED or PIN_REJECTED. */
   | { type: 'unlock'; pin: string }
   | { type: 'setPin'; pin: string }
+  /** The peshgi question was asked about this contractor (so it waits 30 days before asking again). */
+  | { type: 'peshgiAsked'; contractorId: string }
   /** Someone else on this phone: end this call and start one for their diary. */
   | { type: 'switchWorker'; phone: string }
   /** A new person on this phone: make their diary, then switch to it. */
@@ -836,7 +841,11 @@ function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[]
   const lang = replyLang(base.lang);
   // Escalation: the most overdue contractor's next step, if not offered yet.
   const esc = escalationDue(base.entries, base.contractors, base.today, worker.escalated);
-  const asks: PendingAsk[] = [...(esc ? [{ kind: 'escalate' as const, ...esc }] : []), ...serverAsks];
+  // An advance that never shrinks: ask once a month, at the start of a call.
+  const pg = peshgiDue(base.entries, worker.peshgiAsked, base.today);
+  const peshgi: PendingAsk[] = pg && byId(base, pg.contractorId) ? [{ kind: 'peshgi', signal: pg }] : [];
+  // The advance question comes first: it is about the worker's freedom, not only money.
+  const asks: PendingAsk[] = [...peshgi, ...(esc ? [{ kind: 'escalate' as const, ...esc }] : []), ...serverAsks];
   // Payday tomorrow or today, for a contractor who owes: the most useful reminder there is.
   const paydayNudges = base.contractors.flatMap((c) => {
     const p = base.paydays?.[c.id];
@@ -908,6 +917,19 @@ function askEffect(state: DialogState, ask: PendingAsk): Effect {
     }
     case 'complaint':
       return say(state, 'confirmYesNo');
+    case 'peshgi': {
+      const c = byId(state, ask.signal.contractorId);
+      const g = ask.signal;
+      const contractor = c ? savedContractorVar(c) : nameVar('');
+      if (g.kind === 'overcut') return say(state, 'peshgiOvercut', { contractor, advance: formatINR(g.advanced), cut: formatINR(g.cut), extra: formatINR(g.cut - g.advanced) });
+      return say(state, 'peshgiStuck', {
+        contractor,
+        since: onDate(lower(dateVar(state, g.since)), lang),
+        advance: formatINR(g.advance),
+        debt: formatINR(g.debt),
+        days: countWord(g.days, lang),
+      });
+    }
   }
 }
 
@@ -947,6 +969,13 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
     case 'collective':
       effects.push({ type: 'pledge', key: ask.key, yes }, yes ? say(s, 'collectiveYes', { needed: countWord(ask.needed, lang) }) : say(s, 'collectiveNo'));
       break;
+    case 'peshgi': {
+      const id = ask.signal.contractorId;
+      effects.push({ type: 'peshgiAsked', contractorId: id });
+      if (!yes) effects.push(say(s, 'peshgiNo'));
+      else effects.push({ type: 'openClaim', contractorId: id }, say(s, ask.signal.kind === 'overcut' ? 'peshgiOvercutYes' : 'peshgiBonded'));
+      break;
+    }
     case 'complaint': {
       const c = byId(s, ask.contractorId);
       if (yes && c) effects.push({ type: 'openComplaint', contractorId: c.id }, say(s, 'complaintMade', { contractor: savedContractorVar(c) }));

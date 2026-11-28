@@ -145,6 +145,13 @@ export function escalate(db: DB, w: Worker, contractorId: string, stage: number)
   return true;
 }
 
+/** Remember that the peshgi question was asked about a contractor today. */
+export function markPeshgi(db: DB, w: Worker, contractorId: string, today: string): boolean {
+  if (!db.contractors.some((c) => c.id === contractorId && c.workerId === w.id)) return false;
+  w.peshgiAsked = { ...(w.peshgiAsked ?? {}), [contractorId]: today };
+  return true;
+}
+
 /**
  * A second (third, fourth) person on a shared phone gets their own empty diary, keyed "+91…#2".
  * Returns the key (an existing one if that name is already on the phone), 'full', or 'unknown'.

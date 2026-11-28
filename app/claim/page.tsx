@@ -76,7 +76,8 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
   const verifyUrl = `${proto}://${host}/verify?code=${check.code}`;
 
   const facts: Array<[string, string, string?]> = [
-    [t3(lang, 'कुल बकाया', 'एकूण थकबाकी', 'Owed'), formatINR(b.balance), 'text-owed'],
+    [t3(lang, 'कुल बकाया', 'एकूण थकबाकी', 'Owed'), formatINR(Math.max(0, b.balance)), 'text-owed'],
+    ...(b.balance < 0 ? ([[t3(lang, 'एडवांस बाकी (पेशगी)', 'उचल बाकी', 'Advance outstanding'), formatINR(-b.balance), 'text-warning']] as Array<[string, string, string]>) : []),
     [t3(lang, 'सबसे पुराना बकाया', 'सर्वात जुनी थकबाकी', 'Unpaid since'), since ? `${day(since, lang)} · ${daysBetween(since, today)} ${t3(lang, 'दिन', 'दिवस', 'days')}` : '—'],
     [t3(lang, 'टूटे वादे', 'मोडलेली वचनं', 'Broken promises'), String(live.filter((e) => e.kind === 'broken').length)],
     [t3(lang, 'विवादित कटौती', 'वादग्रस्त कपात', 'Disputed cuts'), formatINR(live.filter((e) => e.kind === 'deduction').reduce((x, e) => x + (e.amount ?? 0), 0))],

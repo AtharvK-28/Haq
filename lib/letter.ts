@@ -4,6 +4,7 @@
 import type { Contractor, Entry, Lang, Worker } from './types';
 import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince } from './money';
 import { devaName } from './parser';
+import { peshgiSignals } from './peshgi';
 
 export interface LetterFacts {
   worker: Pick<Worker, 'name' | 'nameDeva' | 'phone'>;
@@ -77,6 +78,18 @@ function noteSentences(mine: Entry[], lang: Lang): string[] {
     if (broken.length) out.push(`ठेकेदार ने ${dates(broken, lang, due)} को पैसे देने का वादा किया था, जो पूरा नहीं हुआ।`);
     if (cuts.length) out.push(`ठेकेदार ने मेरी मज़दूरी में से ${cut} बिना मेरी सहमति के काटे (${dates(cuts, lang)})। मैं इस कटौती से असहमत हूँ।`);
     if (hurt.length) out.push(`${dates(hurt, lang)} को इस ठेकेदार के काम पर मुझे चोट लगी।`);
+  }
+  // The advance: never recovered from wages, or cut beyond what it was.
+  for (const g of peshgiSignals(mine)) {
+    const [adv, debt, all, cutAll, extra] = [g.advance, g.debt, g.advanced, g.cut, g.cut - g.advanced].map(formatINR);
+    const when = fmtDate(g.since, lang);
+    if (g.kind === 'overcut') {
+      if (lang === 'en') out.push(`The contractor gave me an advance of ${all} but has cut ${cutAll} from my wages, ${extra} more than the advance.`);
+      else if (lang === 'mr') out.push(`ठेकेदाराने मला ${all} उचल दिली होती, पण माझ्या मजुरीतून ${cutAll} कापले, म्हणजे ${extra} जास्त.`);
+      else out.push(`ठेकेदार ने मुझे ${all} एडवांस दिया था, पर मेरी मज़दूरी में से ${cutAll} काटे, यानी ${extra} ज़्यादा।`);
+    } else if (lang === 'en') out.push(`On ${when} I took an advance of ${adv} from the contractor. I have worked ${g.days} days since, and ${debt} is still shown as outstanding: the advance has not been recovered from my wages.`);
+    else if (lang === 'mr') out.push(`${when} रोजी मी ठेकेदाराकडून ${adv} उचल घेतली होती. त्यानंतर ${g.days} दिवस काम केलं, तरी ${debt} बाकी दाखवले जाते: उचल माझ्या मजुरीतून कापली गेली नाही.`);
+    else out.push(`${when} को मैंने ठेकेदार से ${adv} एडवांस लिया था। उसके बाद ${g.days} दिन काम किया, फिर भी ${debt} बाकी बताया जाता है: एडवांस मेरी मज़दूरी में से नहीं कटा।`);
   }
   return out;
 }

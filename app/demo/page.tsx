@@ -17,6 +17,7 @@ const PEOPLE = {
   sunita: { phone: '+919800000003', name: 'Sunita', note: 'has a witness request from Raju' },
   mohan: { phone: '+919800000004', name: 'Mohan', note: 'gets the gang day, after scene 4' },
   imran: { phone: '+919800000002', name: 'Imran', note: 'owed by Mahesh' },
+  arjun: { phone: '+919800000006', name: 'Arjun', note: 'an advance from Prakash that never shrinks' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -98,6 +99,12 @@ const SCENES: Scene[] = [
       { kind: 'say', as: 'raju', text: 'parson ka 650 nahi 600 tha' },
       { kind: 'say', as: 'raju', text: 'aaj kaam nahi mila' },
     ],
+  },
+  {
+    n: 13, hi: 'पेशगी का जाल', en: 'The advance that never ends',
+    what: 'Arjun took ₹5,000 from Prakash 26 days ago and has worked 10 days since, paid in full each day, so the advance never goes down. That is how debt bondage starts. The app notices, and asks rather than accuses: “Is this advance stopping you from leaving?” On “haan” it explains the Bonded Labour System (Abolition) Act, 1976 and makes the labour-office file. Asked at most once a month.',
+    then: 'Start Arjun’s call and answer “haan”.',
+    actions: [{ kind: 'call', as: 'arjun', label: 'Be Arjun' }],
   },
   {
     n: 12, hi: 'एक फ़ोन, दो लोग', en: 'One phone, two people',
