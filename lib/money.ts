@@ -32,6 +32,38 @@ export function isWorkDay(e: Entry): boolean {
   return e.kind === 'work' && !e.thekaDone;
 }
 
+/** Thekas (lump-sum agreements) agreed, not undone and not finished. */
+export function openThekaIds(live: Entry[]): Set<string> {
+  const open = new Set(live.filter((e) => e.kind === 'agreement' && e.lump).map((e) => e.id));
+  for (const e of live) if (e.thekaDone && e.theka) open.delete(e.theka);
+  return open;
+}
+
+/**
+ * What counts towards the running account. Money received for a theka belongs to that job: until it
+ * is finished it is held apart, so it neither pays off day wages nor looks like a debt. Only what
+ * goes beyond the job's whole price counts at once (as money received early).
+ */
+export function counted(entries: Entry[]): Entry[] {
+  const live = activeEntries(entries);
+  const open = openThekaIds(live);
+  if (!open.size) return live;
+  const room = new Map(live.filter((e) => open.has(e.id)).map((e) => [e.id, e.lump ?? 0]));
+  return live.map((e) => {
+    if (!e.theka || !open.has(e.theka) || !e.paid) return e;
+    const left = room.get(e.theka) ?? 0;
+    const held = Math.min(left, e.paid);
+    room.set(e.theka, left - held);
+    return held ? { ...e, paid: e.paid - held } : e;
+  });
+}
+
+/** Entries whose money is held for a running theka (shown, but not taken off what is owed). */
+export function heldIds(entries: Entry[]): Set<string> {
+  const now = new Map(counted(entries).map((e) => [e.id, e.paid]));
+  return new Set(activeEntries(entries).filter((e) => e.paid !== now.get(e.id)).map((e) => e.id));
+}
+
 export interface ContractorBalance {
   id: string;
   name: string;
@@ -46,7 +78,7 @@ export function balanceFor(entries: Entry[], contractorId: string): { balance: n
   let agreed = 0;
   let paid = 0;
   let days = 0;
-  for (const e of activeEntries(entries)) {
+  for (const e of counted(entries)) {
     if (e.contractorId !== contractorId) continue;
     agreed += e.agreed;
     paid += e.paid;
@@ -79,7 +111,7 @@ export function summarize(entries: Entry[], from: string, to: string, contractor
     days: workDates.size,
     earned: inRange.reduce((s, e) => s + e.agreed, 0),
     received: inRange.reduce((s, e) => s + e.paid, 0),
-    owed: all.reduce((s, e) => s + e.agreed - e.paid, 0),
+    owed: counted(entries).filter((e) => !contractorId || e.contractorId === contractorId).reduce((s, e) => s + e.agreed - e.paid, 0),
   };
 }
 
@@ -94,7 +126,7 @@ export function daysBetween(from: string, to: string): number {
  * Money received pays off the oldest days first (how workers count it).
  */
 export function unpaidSince(entries: Entry[], contractorId: string): string | undefined {
-  const mine = activeEntries(entries)
+  const mine = counted(entries)
     .filter((e) => e.contractorId === contractorId)
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
   const debts: Array<{ date: string; left: number }> = [];

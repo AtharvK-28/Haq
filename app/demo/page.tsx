@@ -130,6 +130,39 @@ const SCENES: Scene[] = [
   },
 ];
 
+const NEWEST: Scene[] = [
+  {
+    n: 14, hi: 'फ़ुट का रेट और ठेका', en: 'Paid by the foot, or by the job',
+    what: 'Not everyone has a day wage. Tilers and painters are paid for area: the measure and the rate are sealed with the day, because measurement is where the dispute starts. A whole job at one price (“theka”) is sealed when it is agreed, and owed only once the worker says it is finished.',
+    then: 'Answer “haan” after the theka and after each step. Until it is finished, nothing is owed for it.',
+    actions: [
+      { kind: 'say', as: 'raju', text: 'aaj Ramesh ki Borivali site pe 200 square foot tile lagaya, 15 rupaye foot, 1000 mile' },
+      { kind: 'say', as: 'raju', text: 'Ramesh ke saath pura kaam 20000 ka theka, 5000 advance mila' },
+      { kind: 'say', as: 'raju', text: 'Ramesh ka theka poora ho gaya' },
+    ],
+  },
+  {
+    n: 15, hi: 'पैसा दिलाने वाले तक', en: 'To the people who recover the money',
+    what: 'A record alone rarely gets wages paid; helpline counsellors who phone the employer do. The app reads out what to say on that call, keeps the builder’s name (who must pay if the contractor doesn’t), and puts both on the papers. It never calls anyone: the worker does.',
+    then: 'After the builder, answer “haan”. The claim file opens with the same lines at the top.',
+    actions: [
+      { kind: 'say', as: 'raju', text: 'helpline pe kya bolun?' },
+      { kind: 'say', as: 'raju', text: 'Prakash ki site Lodha builder ki hai' },
+      { kind: 'link', href: '/claim?contractor=c_prakash', label: 'Open the claim file' },
+    ],
+  },
+  {
+    n: 16, hi: 'हर मज़दूर के हिसाब से', en: 'Meeting the worker where they are',
+    what: 'The legal minimum depends on skill, so the app compares each day with the right one. Most days repeat the last: the call offers it again, and “haan” and the money received is the whole entry. Someone new is asked one thing at a time; anyone who goes quiet is helped, not cut off.',
+    then: 'For the offer: be Raju, press the mic, and answer the first two questions “nahi”.',
+    actions: [
+      { kind: 'say', as: 'raju', text: 'main mistri hoon' },
+      { kind: 'call', as: 'raju', label: 'Be Raju, for “same as last time?”' },
+    ],
+  },
+];
+SCENES.push(...NEWEST);
+
 const PAPERS: Array<[string, string, string]> = [
   ['/diary', 'Diary', 'The brick wall, the hisaab card; 📷 add a photo as proof to any day'],
   ['/year', 'My year', 'The year in swipeable cards, ending on the brick wall'],

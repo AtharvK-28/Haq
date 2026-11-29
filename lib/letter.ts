@@ -2,7 +2,7 @@
 // It is a letter *from the worker*: no official form, letterhead or authority is imitated.
 
 import type { Contractor, Entry, Lang, Worker } from './types';
-import { activeEntries, balanceFor, daysBetween, formatINR, isWorkDay, unpaidSince } from './money';
+import { activeEntries, balanceFor, daysBetween, formatINR, heldIds, isWorkDay, unpaidSince } from './money';
 import { devaName } from './parser';
 import { peshgiSignals } from './peshgi';
 import { unpaidByDay } from './hotspots';
@@ -35,6 +35,8 @@ export interface Letter {
   columns: [string, string, string, string, string];
   /** The rows of work and payments for this contractor (undone entries excluded). */
   rows: Entry[];
+  /** Rows whose money is held for a running theka: shown, not taken off what is owed. */
+  held: string[];
   /** Broken promises, disputed cuts and injuries with this contractor, as sentences. */
   notes: string[];
   owed: number;
@@ -78,9 +80,10 @@ function noteSentences(mine: Entry[], lang: Lang): string[] {
     const total = formatINR(t.lump ?? 0);
     const on = fmtDate(t.date, lang);
     const by = end ? fmtDate(end.date, lang) : '';
-    if (lang === 'en') out.push(`On ${on} the contractor and I agreed on ${total} for the whole job.${end ? ` I finished it on ${by}.` : ' The job is not finished yet.'}`);
-    else if (lang === 'mr') out.push(`${on} रोजी ठेकेदारासोबत संपूर्ण कामाचे ${total} ठरले होते.${end ? ` ते काम ${by} रोजी पूर्ण झाले.` : ' ते काम अजून पूर्ण झालेले नाही.'}`);
-    else out.push(`${on} को ठेकेदार के साथ पूरे काम के ${total} तय हुए थे।${end ? ` वह काम ${by} को पूरा हुआ।` : ' वह काम अभी पूरा नहीं हुआ है।'}`);
+    const got = formatINR(mine.filter((e) => e.theka === t.id).reduce((s, e) => s + e.paid, 0));
+    if (lang === 'en') out.push(`On ${on} the contractor and I agreed on ${total} for the whole job.${end ? ` I finished it on ${by}.` : ` The job is not finished yet; ${got} has been received for it.`}`);
+    else if (lang === 'mr') out.push(`${on} रोजी ठेकेदारासोबत संपूर्ण कामाचे ${total} ठरले होते.${end ? ` ते काम ${by} रोजी पूर्ण झाले.` : ` ते काम अजून पूर्ण झालेले नाही; त्यासाठी ${got} मिळाले आहेत.`}`);
+    else out.push(`${on} को ठेकेदार के साथ पूरे काम के ${total} तय हुए थे।${end ? ` वह काम ${by} को पूरा हुआ।` : ` वह काम अभी पूरा नहीं हुआ है; उसके लिए ${got} मिले हैं।`}`);
   }
   if (lang === 'en') {
     if (broken.length) out.push(`The contractor promised to pay on ${dates(broken, lang, due)} and did not keep ${broken.length === 1 ? 'that promise' : 'those promises'}.`);
@@ -119,7 +122,8 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
   const work = rows.filter(isWorkDay);
   // Everything agreed, including a finished theka's total.
   const earned = rows.reduce((s, e) => s + e.agreed, 0);
-  const received = rows.reduce((s, e) => s + e.paid, 0);
+  const held = heldIds(f.entries);
+  const received = balanceFor(f.entries, f.contractor.id).paid;
   const owed = balanceFor(f.entries, f.contractor.id).balance;
   const since = unpaidSince(f.entries, f.contractor.id);
   const oldestDays = since ? daysBetween(since, f.today) : 0;
@@ -147,7 +151,7 @@ export function buildLetter(f: LetterFacts, lang: Lang): Letter {
   const builder = f.contractor.builder;
   // As it was said: a guessed spelling of a company's name has no place on a letter.
   const principal = builder ? (lang === 'en' ? builder : f.contractor.builderDeva ?? builder) : undefined;
-  const base = { lang, rows, notes, owed, totals: { days: work.length, earned, received, owed, oldestDays }, ...(principal ? { principal } : {}) };
+  const base = { lang, rows, held: rows.filter((e) => held.has(e.id)).map((e) => e.id), notes, owed, totals: { days: work.length, earned, received, owed, oldestDays }, ...(principal ? { principal } : {}) };
   // Code on Wages, 2019 (in force since 21 November 2025), s. 17(1)(i): a worker engaged on a daily
   // basis is to be paid "at the end of the shift". Said only when something is actually held back.
   // Only for days engaged at a day wage: not lump-sum (theka) or by-the-foot work.

@@ -103,6 +103,8 @@ export interface Draft {
   /** Work: the theka this day (or its completion) belongs to. */
   theka?: string;
   thekaDone?: boolean;
+  /** Payment: said to be for the theka. */
+  forTheka?: boolean;
   /** Made by the call to guide (or offered from the last day): nothing has been said into it yet. */
   auto?: boolean;
 }
@@ -438,6 +440,7 @@ function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
   }
   if (f.paid !== undefined && (next.kind === 'work' || next.kind === 'payment')) next.paid = f.paidPerDay ? f.paid * daysOf(next) : f.paid;
   if (f.advance && next.kind === 'payment') next.advance = true;
+  if (f.forTheka && next.kind === 'payment') next.forTheka = true;
   if (f.amount !== undefined && (next.kind === 'promise' || next.kind === 'deduction')) next.amount = f.amount;
   if (f.dueDate && next.kind === 'promise') next.dueDate = f.dueDate;
   if (f.date && f.date !== state.today && next.kind !== 'promise') next.date = f.date;
@@ -522,9 +525,8 @@ function readBack(state: DialogState, d: Draft): Effect {
   switch (d.kind) {
     case 'payment': {
       // Money on a running theka: received so far, out of its total.
-      const running = openTheka(state.entries, d.contractorId, d.date);
-      const extraPaid = paid - currentBalance(state, d.contractorId);
-      if (running && extraPaid > 0) return say(state, 'thekaPayQ', { date, contractor, paid: formatNum(paid), got: formatINR(extraPaid), total: formatINR(running.lump ?? 0) });
+      const running = d.theka ? state.entries.find((e) => e.id === d.theka) : undefined;
+      if (running) return say(state, 'thekaPayQ', { date, contractor, paid: formatNum(paid), got: formatINR(thekaProgress(state.entries, running).got + paid), total: formatINR(running.lump ?? 0) });
       if (d.advance) return say(state, 'confirmAdvance', { date, contractor, paid: formatNum(paid) });
       const after = currentBalance(state, d.contractorId) - paid;
       if (after < 0) {
@@ -673,6 +675,13 @@ function advance(state: DialogState, pre: Effect[] = []): Step {
     if (d.agreed === undefined && pact?.rate) d = { ...d, agreed: pact.rate };
     if (d.agreed === undefined) return ask('agreed');
   }
+  if (d.kind === 'payment') {
+    // For the theka when said so; or when a theka is running and no day wages are owed.
+    const job = openTheka(s0.entries, d.contractorId, d.date);
+    d = { ...d };
+    if (job && (d.forTheka || currentBalance(s0, d.contractorId) <= 0)) d.theka = job.id;
+    else delete d.theka;
+  }
   if ((d.kind === 'work' || d.kind === 'payment') && d.paid === undefined) return ask('paid');
   const s: DialogState = { ...s0, draft: d };
   if (!d.sanityOk) {
@@ -693,6 +702,7 @@ function extras(d: Draft): Partial<Entry> {
     }
     if (d.days) out.plannedDays = d.days;
   }
+  if (d.kind === 'payment' && d.theka) out.theka = d.theka;
   if (d.kind === 'payment' && d.bank) {
     out.bank = true;
     if (d.bankRef) out.bankRef = d.bankRef;
@@ -1622,7 +1632,7 @@ function balanceReply(state: DialogState, p: ParseResult): Effect[] {
     const b = balanceFor(state.entries, asked.id);
     const contractor = savedContractorVar(asked);
     const job = openTheka(state.entries, asked.id);
-    if (job && b.balance <= 0) return [thekaLine(state, job)];
+    if (job) return [...(b.balance > 0 ? [say(state, 'balanceOne', { contractor, total: formatINR(b.balance), days: countWord(b.days, replyLang(state.lang)) })] : []), thekaLine(state, job)];
     if (b.balance < 0) return [say(state, 'balanceAdvance', { contractor, total: formatINR(-b.balance) })];
     if (b.balance === 0) return [say(state, 'balanceOneZero', { contractor })];
     return [say(state, 'balanceOne', { contractor, total: formatINR(b.balance), days: countWord(b.days, replyLang(state.lang)) })];
@@ -2504,7 +2514,7 @@ function save(state: DialogState, d: Draft, now: string): Step {
   });
   // "…ka theka, 5000 advance mila": the money already received is its own (advance) payment.
   if (d.lump && d.paid) {
-    saved.push({ id: `e_${stamp(now)}_p`, workerId: state.worker?.id ?? '', contractorId: cid, kind: 'payment', date: d.date, agreed: 0, paid: d.paid, transcript: d.transcript, confirmed: true, createdAt: now, advance: true });
+    saved.push({ id: `e_${stamp(now)}_p`, workerId: state.worker?.id ?? '', contractorId: cid, kind: 'payment', date: d.date, agreed: 0, paid: d.paid, transcript: d.transcript, confirmed: true, createdAt: now, advance: true, theka: saved[0].id });
   }
   const entries = [...state.entries, ...saved];
   saved.forEach((entry, i) => effects.push(i === 0 && created ? { type: 'saveEntry', entry, contractor: created } : { type: 'saveEntry', entry }));
@@ -2516,8 +2526,9 @@ function save(state: DialogState, d: Draft, now: string): Step {
   const contractor: Bilingual = c ? savedContractorVar(c) : { roman: d.contractor ?? '', deva: devaName(d.contractor ?? '') };
   if (d.kind === 'work' || d.kind === 'payment') {
     const total = balanceFor(entries, cid).balance;
-    if (total > 0) effects.push(say(next, 'saved', { contractor, total: formatINR(total) }));
-    else if (openTheka(entries, cid)) effects.push(thekaLine({ ...next }, openTheka(entries, cid) as Entry));
+    const job = d.theka && !d.thekaDone ? entries.find((e) => e.id === d.theka) : undefined;
+    if (job) effects.push(thekaLine({ ...next }, job));
+    else if (total > 0) effects.push(say(next, 'saved', { contractor, total: formatINR(total) }));
     else if (total < 0) effects.push(say(next, 'advanceOutstanding', { contractor, total: formatINR(-total) }));
     else effects.push(say(next, 'savedAllPaid', { contractor }));
   } else {

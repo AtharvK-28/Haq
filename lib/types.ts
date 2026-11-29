@@ -169,7 +169,7 @@ export interface Entry {
   pieceRate?: number;
   /** agreement: one price for the whole job ("pura kaam 20,000 ka theka"), instead of a day rate. */
   lump?: number;
-  /** work: the theka (agreement id) this day, or its completion, belongs to. */
+  /** work / payment: the theka (agreement id) this day, money, or completion belongs to. */
   theka?: string;
   /** work: the theka is finished; `agreed` is its total. Not a day of work by itself. */
   thekaDone?: boolean;
@@ -315,6 +315,8 @@ export interface ParseFields {
   builder?: string;
   /** SET_SKILL: the level said. */
   skill?: Skill;
+  /** LOG_PAYMENT: the money was said to be for the theka ("theke ke 3000 diye"). */
+  forTheka?: boolean;
   /** GOAL_SET: the festival it is for. */
   label?: string;
   /** SAVE: money taken out of the gullak. */

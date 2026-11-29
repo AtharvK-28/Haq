@@ -1,7 +1,7 @@
 // Where wages are held back, by naka and by week, across members who share. Pure.
 
 import type { DB, Entry } from './types';
-import { activeEntries } from './money';
+import { activeEntries, counted } from './money';
 import { addDays } from './parser/entities';
 import { nameKey } from './parser/fuzzy';
 
@@ -9,7 +9,7 @@ import { nameKey } from './parser/fuzzy';
 export function unpaidByDay(entries: Entry[]): Map<string, number> {
   const left = new Map<string, number>();
   const byBoss = new Map<string, Entry[]>();
-  for (const e of activeEntries(entries)) {
+  for (const e of counted(entries)) {
     if (e.kind !== 'work' && e.kind !== 'payment') continue;
     byBoss.set(e.contractorId, [...(byBoss.get(e.contractorId) ?? []), e]);
   }

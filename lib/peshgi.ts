@@ -7,8 +7,7 @@
 // So the app only notices and asks; the worker decides what it means.
 
 import type { Entry } from './types';
-import { activeEntries, daysBetween } from './money';
-import { openThekas } from './theka';
+import { counted, daysBetween } from './money';
 
 /** Work days after the latest advance before a debt that has not fallen is worth asking about. */
 export const STUCK_WORK_DAYS = 10;
@@ -32,7 +31,8 @@ export interface PeshgiSignal {
 }
 
 export function peshgiSignals(entries: Entry[]): PeshgiSignal[] {
-  const live = activeEntries(entries);
+  // Money held for a running theka isn't an advance (only what goes beyond the job's price is).
+  const live = counted(entries);
   const ids = [...new Set(live.filter((e) => e.kind === 'payment' && e.advance).map((e) => e.contractorId))];
   const out: PeshgiSignal[] = [];
   for (const id of ids) {
@@ -54,7 +54,7 @@ export function peshgiSignals(entries: Entry[]): PeshgiSignal[] {
     const cut = mine.filter((e) => e.kind === 'deduction').reduce((s, e) => s + (e.amount ?? 0), 0);
     const base = { contractorId: id, since, advance, debt, days, advanced, cut };
     if (advanced > 0 && cut > advanced) out.push({ ...base, kind: 'overcut' });
-    else if (debt > 0 && advance > 0 && days >= STUCK_WORK_DAYS && debt >= advance && debt > openThekas(mine, id).reduce((s, t) => s + (t.lump ?? 0), 0)) out.push({ ...base, kind: 'stuck' });
+    else if (debt > 0 && advance > 0 && days >= STUCK_WORK_DAYS && debt >= advance) out.push({ ...base, kind: 'stuck' });
   }
   return out;
 }

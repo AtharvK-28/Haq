@@ -92,6 +92,7 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
         }
       }
       if (kind === 'payment' && hasKw(tokens, 'ADVANCE')) fields.advance = true;
+      if (kind === 'payment' && hasKw(tokens, 'THEKA')) fields.forTheka = true;
       if (kind === 'work' && span.days) {
         fields.days = span.days;
         if (a.paidPerDay) fields.paidPerDay = true;

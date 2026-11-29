@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { pageContext, t3 } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
-import { balanceFor, formatINR, voidedIds } from '@/lib/money';
+import { balanceFor, formatINR, heldIds, voidedIds } from '@/lib/money';
 import { verifyChain } from '@/lib/chain';
 import { QrCode } from '@/components/QrCode';
 import { devaName } from '@/lib/parser';
@@ -31,6 +31,7 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
   const chain = worker ? chainOf(db, worker.id) : [];
   const check = verifyChain(chain);
   const voided = voidedIds(chain);
+  const held = heldIds(chain);
   const corr = worker ? corroboration(db, worker.id) : new Map<string, number>();
   const backed = [...corr.keys()].filter((id) => !voided.has(id)).length;
 
@@ -140,12 +141,12 @@ export default async function RecordPage({ searchParams }: { searchParams: { pho
                         <td className="py-2 pr-2">{longDate(e.date)}</td>
                         {multi && <td className="py-2 pr-2">{c?.name}</td>}
                         <td className="py-2 pr-2">
-                          {e.kind === 'payment' ? 'भुगतान · Payment' : siteCell(e, lang)}
+                          {e.kind === 'payment' ? (e.theka ? `${kindLabel(e, 'hi')} · ${kindLabel(e, 'en')}` : 'भुगतान · Payment') : siteCell(e, lang)}
                           {undone && <span className="ml-1 text-caption font-semibold"> · हटाई गई · Undone</span>}
                         </td>
                         <td className={`py-2 pr-2 text-right ${strike}`}>{e.kind === 'payment' ? '—' : formatINR(e.agreed)}</td>
                         <td className={`py-2 pr-2 text-right ${strike}`}>{formatINR(e.paid)}</td>
-                        <td className={`py-2 pr-2 text-right ${strike}`}>{e.kind === 'payment' ? `−${formatINR(e.paid)}` : formatINR(e.agreed - e.paid)}</td>
+                        <td className={`py-2 pr-2 text-right ${strike}`}>{held.has(e.id) ? '—' : e.kind === 'payment' ? `−${formatINR(e.paid)}` : formatINR(e.agreed - e.paid)}</td>
                         <td className="py-2 pr-2 text-right">{corr.get(e.id) ? `+${corr.get(e.id)}` : '—'}</td>
                         <td className="py-2 text-right font-mono text-caption text-ink-muted">{e.hash?.slice(0, 6) ?? '—'}</td>
                       </tr>

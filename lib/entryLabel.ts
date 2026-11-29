@@ -32,6 +32,7 @@ export function isMoney(e: Entry): boolean {
 export function kindLabel(e: Entry, lang: Lang): string {
   switch (e.kind) {
     case 'payment':
+      if (e.theka) return t(lang, 'ठेके के पैसे', 'ठेक्याचे पैसे', 'For the contract');
       if (e.advance) return t(lang, 'एडवांस', 'उचल', 'Advance');
       return e.bank ? t(lang, 'भुगतान · बैंक SMS', 'भरणा · बँक SMS', 'Payment · bank SMS') : t(lang, 'भुगतान', 'भरणा', 'Payment');
     case 'promise': return t(lang, 'पैसे देने का वादा', 'पैसे देण्याचं वचन', 'Promise to pay');

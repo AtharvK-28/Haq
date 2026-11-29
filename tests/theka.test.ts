@@ -1,5 +1,5 @@
 // Lump-sum work ("theka"): agreeing it moves no money, days on it are work days with no wage, money
-// before the end counts towards it, and the total is owed only once "theka poora ho gaya" is confirmed.
+// said for it is held for it, and the total is owed only once "theka poora ho gaya" is confirmed.
 import { describe, expect, it } from 'vitest';
 import { parse } from '@/lib/parser';
 import { initialState, reduce, type DialogEvent, type DialogState, type Effect } from '@/lib/dialog/machine';
@@ -90,7 +90,7 @@ describe('a whole job, on calls', () => {
     expect(call.saves()).toHaveLength(0);
     expect(call.say('haan')[0]).toBe('Likh liya. Kaam poora ho jaye to boliye: theka poora ho gaya.');
     expect(call.saves().map((e) => [e.kind, e.lump, e.paid, e.advance])).toEqual([['agreement', 20000, 0, undefined], ['payment', undefined, 5000, true]]);
-    expect(call.balance()).toBe(-5000); // money received early, not ₹15,000 owed
+    expect(call.balance()).toBe(0); // held for the job: not ₹15,000 owed, and not a ₹5,000 debt
 
     // a day on it: no wage is asked
     expect(call.say('aaj Ramesh ke yahan kaam kiya')).toEqual(['Kitne paise mile? Kuch nahi mile toh "nahi" boliye.']);
@@ -107,7 +107,7 @@ describe('a whole job, on calls', () => {
 
     // finished: now it is owed
     expect(call.say('theka poora ho gaya')).toEqual(['Ramesh thekedaar ka theka poora: kul ₹20,000, ₹8,000 mil chuke, ₹12,000 baaki. Sahi hai?']);
-    expect(call.balance()).toBe(-8000);
+    expect(call.balance()).toBe(0);
     expect(call.say('haan')[0]).toBe('Likh liya. Ramesh ka kul baaki ₹12,000.');
     expect(call.balance()).toBe(12000);
     expect(openTheka(call.state.entries, 'c_ramesh')).toBeUndefined();
@@ -153,9 +153,46 @@ const e = (over: Partial<Entry>): Entry => ({ id: 'x', workerId: 'w', contractor
 const theka = e({ id: 'th', kind: 'agreement', lump: 20000, date: '2026-11-01', createdAt: '2026-11-01T10:00:00.000Z' });
 
 describe('money around it', () => {
-  it('money first covers day wages that contractor owed, then the theka', () => {
-    const rows = [e({ id: 'd', agreed: 600, date: '2026-10-30', createdAt: '2026-10-30T10:00:00.000Z' }), theka, e({ id: 'p', kind: 'payment', paid: 5000, date: '2026-11-02' })];
-    expect(thekaProgress(rows, theka)).toMatchObject({ got: 4400, left: 15600 });
+  const owedDay = e({ id: 'd', agreed: 600, date: '2026-10-30', createdAt: '2026-10-30T10:00:00.000Z' });
+  it('money for the theka stays the theka’s: day wages are still owed, and the end agrees with the start', () => {
+    const rows = [owedDay, theka, e({ id: 'p', kind: 'payment', theka: 'th', paid: 5000, date: '2026-11-02' })];
+    expect(thekaProgress(rows, theka)).toMatchObject({ got: 5000, left: 15000 });
+    expect(balanceFor(rows, 'c').balance).toBe(600);
+    const done = [...rows, e({ id: 'f', theka: 'th', thekaDone: true, agreed: 20000, date: '2026-11-10' })];
+    expect(thekaProgress(done, theka)).toMatchObject({ got: 5000, left: 15000 });
+    expect(balanceFor(done, 'c').balance).toBe(15600); // 15,000 for the job and the day's 600
+  });
+
+  it('ordinary money pays the day wages, not the theka', () => {
+    const rows = [owedDay, theka, e({ id: 'p', kind: 'payment', paid: 500, date: '2026-11-02' })];
+    expect(thekaProgress(rows, theka).got).toBe(0);
+    expect(balanceFor(rows, 'c').balance).toBe(100);
+  });
+
+  it('on a call: with day wages owed, money is for them unless the theka is named', () => {
+    const owed = db.entries.filter((x) => x.contractorId === 'c_ramesh').map((x) => ({ ...x, date: addDays(x.date, -3) }));
+    const call = new Call([...owed]);
+    const before = call.balance();
+    expect(before).toBeGreaterThan(0);
+    call.say('Ramesh ke saath pura kaam 20000 ka theka, 5000 advance mila');
+    call.say('haan');
+    expect(call.balance()).toBe(before);
+    expect(call.say('Ramesh ne 300 diye')[0]).toContain(`Ab Ramesh ka baaki ₹${before - 300}`);
+    call.say('haan');
+    expect(call.say('Ramesh ne theke ke 3000 diye')[0]).toContain('Ab tak ₹8,000, ₹20,000 mein se');
+    call.say('haan');
+    expect(call.balance()).toBe(before - 300);
+    expect(call.say('Ramesh ka theka poora ho gaya')[0]).toContain('₹8,000 mil chuke, ₹12,000 baaki');
+  });
+
+  it('a running theka’s letter adds up: its money is shown, not taken off', () => {
+    const d = seedDB(TODAY);
+    const own = { workerId: d.workers[0].id, contractorId: 'c_ramesh' };
+    const rows = [{ ...owedDay, ...own }, { ...theka, ...own }, e({ id: 'p', kind: 'payment', theka: 'th', paid: 5000, date: '2026-11-02', ...own })];
+    const x = buildLetter({ worker: d.workers[0], contractor: d.contractors[0], entries: rows, today: TODAY, code: 'X' }, 'en');
+    expect(x.totals).toMatchObject({ earned: 600, received: 0, owed: 600 });
+    expect(x.held).toEqual(['p']);
+    expect(x.notes.join(' ')).toContain('not finished yet; ₹5,000 has been received for it');
   });
 
   it('an advance from one contractor does not shrink what another owes', () => {
@@ -165,7 +202,7 @@ describe('money around it', () => {
 
   it('is not mistaken for debt bondage, unless more was advanced than the job is worth', () => {
     const days = Array.from({ length: 12 }, (_, i) => e({ id: `t${i}`, theka: 'th', date: addDays('2026-11-02', i), createdAt: `${addDays('2026-11-02', i)}T10:00:00.000Z` }));
-    const adv = (paid: number) => e({ id: 'a', kind: 'payment', advance: true, paid, date: '2026-11-01', createdAt: '2026-11-01T11:00:00.000Z' });
+    const adv = (paid: number) => e({ id: 'a', kind: 'payment', theka: 'th', advance: true, paid, date: '2026-11-01', createdAt: '2026-11-01T11:00:00.000Z' });
     expect(peshgiSignals([theka, adv(5000), ...days])).toEqual([]);
     expect(peshgiSignals([theka, adv(25000), ...days])).toHaveLength(1);
   });
