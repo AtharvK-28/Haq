@@ -25,6 +25,7 @@ import { openTheka, openThekas, thekaProgress } from '../theka';
 import {
   checkExtra, countWord, dateWord, dueWord, joinNames, weekdayWord, periodWord, renderReply, replyLang, sitePlace, withContractor, workExtra,
   type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars,
+  skillWord,
 } from './replies';
 
 export type Mode =
@@ -1033,18 +1034,12 @@ function helplineCase(s: DialogState, p: ParseResult): Step {
   return reply(s, [say(s, 'caseIntro'), ...lines.map((l) => say(s, l.key, l.vars)), say(s, 'caseNumber'), { type: 'openClaim', contractorId: c.id }]);
 }
 
-const SKILL_WORD: Record<Skill, Record<ReplyLang, Bilingual>> = {
-  unskilled: { hi: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, mr: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, en: { deva: 'हेल्पर', roman: 'helper (unskilled)' } },
-  semiskilled: { hi: { deva: 'अर्ध-कुशल', roman: 'ardh-kushal' }, mr: { deva: 'अर्धकुशल', roman: 'ardhkushal' }, en: { deva: 'अर्ध-कुशल', roman: 'semi-skilled' } },
-  skilled: { hi: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, mr: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, en: { deva: 'मिस्त्री', roman: 'skilled worker' } },
-};
-
 /** "Main mistri hoon": kept for the worker, and the minimum compared from now on is that level's. */
 function setSkill(s: DialogState, skill: Skill): Step {
   if (!s.worker) return failure(s, 'unknown');
   const min = s.minWages?.[skill] ?? s.minWage ?? DEFAULT_MIN_WAGE.daily;
   const next: DialogState = { ...s, worker: { ...s.worker, skill }, minWage: min, minWageWarned: false };
-  return reply(next, [{ type: 'setSkill', skill }, say(next, 'skillSaved', { skill: SKILL_WORD[skill][replyLang(s.lang)], min: formatINR(min) })]);
+  return reply(next, [{ type: 'setSkill', skill }, say(next, 'skillSaved', { skill: skillWord(skill, replyLang(s.lang)), min: formatINR(min) })]);
 }
 
 /** "Ramesh ki site Lodha builder ki hai": for the named contractor, or the one last worked for. */

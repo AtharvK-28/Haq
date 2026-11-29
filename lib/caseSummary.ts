@@ -4,7 +4,7 @@
 import type { Contractor, Entry } from './types';
 import { activeEntries, balanceFor, daysBetween, formatINR, isWorkDay, unpaidSince } from './money';
 import { addDays, devaName } from './parser';
-import { countWord, dateWord, type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars } from './dialog/replies';
+import { atSite, countWord, dateWord, type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars } from './dialog/replies';
 
 export interface CaseFacts {
   contractorId: string;
@@ -54,12 +54,6 @@ export function oldestCase(entries: Entry[], contractors: Contractor[], today: s
     .sort((a, b) => (a.since as string).localeCompare(b.since as string) || b.owed - a.owed)[0]?.c;
 }
 
-const SITE: Record<ReplyLang, (s: string) => Bilingual> = {
-  hi: (s) => ({ deva: ` ${s} साइट पर`, roman: ` ${s} site par` }),
-  mr: (s) => ({ deva: ` ${s} साइटवर`, roman: ` ${s} sitevar` }),
-  en: (s) => ({ deva: ` ${s} साइट पर`, roman: ` at the ${s} site` }),
-};
-
 /** The lines, in order, as reply keys with their words filled in. */
 export function caseLines(f: CaseFacts, who: { name: Bilingual; contractor: Bilingual }, lang: ReplyLang, today: string): Array<{ key: ReplyKey; vars: ReplyVars }> {
   // Mid-sentence: "from yesterday", "kal se aaj tak" (lower case in Roman).
@@ -71,7 +65,7 @@ export function caseLines(f: CaseFacts, who: { name: Bilingual; contractor: Bili
   };
   const out: Array<{ key: ReplyKey; vars: ReplyVars }> = [
     { key: 'caseName', vars: { name: who.name } },
-    { key: 'caseWho', vars: { contractor: who.contractor, place: f.site ? SITE[lang](f.site) : '', days: countWord(f.days, lang), from: date(f.from), to: date(f.to) } },
+    { key: 'caseWho', vars: { contractor: who.contractor, place: f.site ? atSite(f.site, lang) : '', days: countWord(f.days, lang), from: date(f.from), to: date(f.to) } },
     { key: 'caseOwed', vars: { owed: formatINR(f.owed), age: countWord(f.age, lang) } },
   ];
   if (f.broken > 0) out.push({ key: 'caseBroken', vars: { count: countWord(f.broken, lang) } });

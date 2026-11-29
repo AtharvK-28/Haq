@@ -9,7 +9,7 @@
 //
 // Calling is always the worker's choice. The app never calls anyone on the worker's behalf.
 
-import type { Bilingual } from './dialog/replies';
+import { renderReply, replyLang, type Bilingual } from './dialog/replies';
 import type { Lang } from './types';
 
 export const HELPLINE = {
@@ -49,14 +49,5 @@ export function helplineText(lang: Lang): { name: string; title: string; what: s
 
 /** The same, as one line to hear (the number is spoken digit by digit by the voice layer). */
 export function helplineSay(lang: Lang): Bilingual {
-  if (lang === 'en') return { deva: '', roman: `India Labourline helps get unpaid wages back. The call is free: ${HELPLINE.number}.` };
-  if (lang === 'mr')
-    return {
-      deva: `इंडिया लेबरलाइन थकीत मजुरी परत मिळवायला मदत करते. फोन मोफत आहे: ${HELPLINE.number}.`,
-      roman: `India Labourline thakit majuri parat milvayla madat karte. Phone mofat aahe: ${HELPLINE.number}.`,
-    };
-  return {
-    deva: `इंडिया लेबरलाइन बकाया मज़दूरी वापस दिलाने में मदद करती है। कॉल मुफ़्त है: ${HELPLINE.number}।`,
-    roman: `India Labourline bakaya mazdoori wapas dilane mein madad karti hai. Call muft hai: ${HELPLINE.number}.`,
-  };
+  return renderReply('helplineSay', { number: HELPLINE.number }, replyLang(lang));
 }

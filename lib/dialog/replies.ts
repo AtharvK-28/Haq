@@ -11,6 +11,7 @@ export interface Bilingual {
 const HI = {
   greet: { deva: 'नमस्ते {name} जी। आज का हिसाब बोलिए।', roman: 'Namaste {name} ji. Aaj ka hisaab boliye.' },
   greetShort: { deva: 'नमस्ते {name} जी।', roman: 'Namaste {name} ji.' },
+  helplineSay: { deva: 'इंडिया लेबरलाइन बकाया मज़दूरी वापस दिलाने में मदद करती है। कॉल मुफ़्त है: {number}।', roman: 'India Labourline bakaya mazdoori wapas dilane mein madad karti hai. Call muft hai: {number}.' },
   caseIntro: { deva: 'इंडिया लेबरलाइन पर फ़ोन करके यह बोलिए:', roman: 'India Labourline par phone karke yeh boliye:' },
   caseName: { deva: 'मेरा नाम {name} है, मैं दिहाड़ी मज़दूर हूँ।', roman: 'Mera naam {name} hai, main dihaadi mazdoor hoon.' },
   caseWho: { deva: 'मैंने {contractor} ठेकेदार के यहाँ{place} {days} दिन काम किया, {from} से {to} तक।', roman: 'Maine {contractor} thekedaar ke yahan{place} {days} din kaam kiya, {from} se {to} tak.' },
@@ -491,6 +492,7 @@ export type ReplyKey = keyof typeof HI;
 const MR: Record<ReplyKey, Bilingual> = {
   greet: { deva: 'नमस्कार {name} जी। आजचा हिशोब सांगा।', roman: 'Namaskar {name} ji. Aajcha hishob sanga.' },
   greetShort: { deva: 'नमस्कार {name} जी।', roman: 'Namaskar {name} ji.' },
+  helplineSay: { deva: 'इंडिया लेबरलाइन थकीत मजुरी परत मिळवायला मदत करते। फोन मोफत आहे: {number}।', roman: 'India Labourline thakit majuri parat milvayla madat karte. Phone mofat aahe: {number}.' },
   caseIntro: { deva: 'इंडिया लेबरलाइनला फोन करून असं सांगा:', roman: 'India Labourline la phone karun asa sanga:' },
   caseName: { deva: 'माझं नाव {name}, मी रोजंदारी मजूर आहे।', roman: 'Majha naav {name}, mi rojandari majur aahe.' },
   caseWho: { deva: 'मी {contractor} ठेकेदाराकडे{place} {days} दिवस काम केलं, {from} ते {to}।', roman: 'Mi {contractor} thekedarakade{place} {days} divas kaam kela, {from} te {to}.' },
@@ -969,6 +971,7 @@ const MR: Record<ReplyKey, Bilingual> = {
 const EN_TEXT: Record<ReplyKey, string> = {
   greet: 'Hello {name}. Tell me about today’s work.',
   greetShort: 'Hello {name}.',
+  helplineSay: 'India Labourline helps get unpaid wages back. The call is free: {number}.',
   caseIntro: 'Call India Labourline and say this:',
   caseName: 'My name is {name}, I am a daily-wage worker.',
   caseWho: 'I worked {days} days for contractor {contractor}{place}, from {from} to {to}.',
@@ -1403,6 +1406,28 @@ export function workExtra(
     else parts.push({ deva: `${h ? `${h} घंटे ` : ''}ओवरटाइम ${n} मिलाकर`, roman: `${h ? `${h} ghante ` : ''}overtime ${n} milakar` });
   }
   return { deva: parts.map((p) => `, ${p.deva}`).join(''), roman: parts.map((p) => `, ${p.roman}`).join('') };
+}
+
+const SKILL_WORD: Record<'unskilled' | 'semiskilled' | 'skilled', Record<ReplyLang, Bilingual>> = {
+  unskilled: { hi: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, mr: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, en: { deva: 'हेल्पर', roman: 'helper (unskilled)' } },
+  semiskilled: { hi: { deva: 'अर्ध-कुशल', roman: 'ardh-kushal' }, mr: { deva: 'अर्धकुशल', roman: 'ardhkushal' }, en: { deva: 'अर्ध-कुशल', roman: 'semi-skilled' } },
+  skilled: { hi: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, mr: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, en: { deva: 'मिस्त्री', roman: 'skilled worker' } },
+};
+
+/** "mistri (kushal)" / "helper (unskilled)". */
+export function skillWord(skill: 'unskilled' | 'semiskilled' | 'skilled', lang: ReplyLang): Bilingual {
+  return SKILL_WORD[skill][lang];
+}
+
+const AT_SITE: Record<ReplyLang, (s: string) => Bilingual> = {
+  hi: (s) => ({ deva: ` ${s} साइट पर`, roman: ` ${s} site par` }),
+  mr: (s) => ({ deva: ` ${s} साइटवर`, roman: ` ${s} sitevar` }),
+  en: (s) => ({ deva: ` ${s} साइट पर`, roman: ` at the ${s} site` }),
+};
+
+/** " Malad साइट पर" / " at the Malad site", mid-sentence. */
+export function atSite(site: string, lang: ReplyLang): Bilingual {
+  return AT_SITE[lang](site);
 }
 
 const AND: Record<ReplyLang, Bilingual> = { hi: { deva: 'और', roman: 'aur' }, mr: { deva: 'आणि', roman: 'ani' }, en: { deva: 'और', roman: 'and' } };

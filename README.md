@@ -3,7 +3,7 @@
 **A wage diary for India's daily-wage workers that is used entirely by speaking.**
 Built for **India Runs on Voice** (Scaler × Wispr), Round 2 · Theme: Livelihoods and small business.
 
-A construction worker is hired by word of mouth and paid in cash. When the contractor says "I'll pay next week", it is the worker's memory against his. Unions and helplines can get wages paid, but they need dates and amounts, and many workers can't read or write them down. So the worker says one sentence at the end of the day:
+A construction worker is hired by word of mouth and paid in cash. When the contractor says "I'll pay next week", it is the worker's memory against the contractor's. Unions and helplines can get wages paid, but they need dates and amounts, and many workers can't read or write them down. So the worker says one sentence at the end of the day:
 
 > *"Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile."*
 > (Worked at Ramesh's Borivali site today, 650 agreed, 200 received.)
@@ -43,7 +43,7 @@ No microphone, or not Chrome? Press **लिखें / Type** and type the same
 | **No work day or payment is saved without a spoken "haan"** | The conversation is a pure reducer (`lib/dialog/machine.ts`); the server refuses unconfirmed entries. |
 | **The contractor is never contacted** | There is no code path that messages one. A worker at a naka can lose tomorrow's work for complaining. |
 | **The record can't be quietly changed** | Every entry is sealed into a SHA-256 chain. Undo adds a cancelling entry; nothing is edited. Anyone with the code can check it at `/verify`, which shows only a summary. |
-| **The worker owns it** | Records stay on the machine that runs the app (speech itself is recognised by Chrome; see below). Sharing is the worker's act. Others see counts, never names, and only above a minimum group size. |
+| **The worker owns it** | Records stay on the machine that runs the app (speech itself is recognised by Chrome; see below). Sharing is the worker's act. Co-workers see counts, never names, and only above a minimum group size. A union sees only members who chose to share. |
 | **It works with nothing** | No keys, no native dependencies, no database. The parser is rules; an LLM is optional and never required. It works without signal and syncs later. |
 
 ## What's in it
