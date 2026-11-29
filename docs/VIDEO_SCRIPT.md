@@ -124,7 +124,7 @@ Then one second of the minimum-wage line: "…sarkari kam se kam lagbhag ₹864 
 > VO: "Every entry is sealed to the one before. And one rule above all: the contractor is never contacted. A tool that calls the boss costs the worker tomorrow's job."
 
 **2:36–2:47 · It runs on nothing** — E, the two terminals
-> VO: "No API keys. No accounts. One command. Our own rules understand the speech, the voices are free and run on this machine, and 581 tests pass."
+> VO: "No API keys. No accounts. One command. Our own rules understand the speech, the voices are free and run on this machine, and 594 tests pass."
 
 Label: **docker compose up**
 

@@ -1359,6 +1359,11 @@ function failure(state: DialogState, kind: 'noise' | 'unknown'): Step {
   return { state: s, effects: [...reprompt(s), LISTEN], retry: true };
 }
 
+/** "Haq ki baat, chai ke saath": the next line. */
+function chaiEffect(s: DialogState): Effect {
+  return say(s, 'chaiLine', { line: chaiLine(replyLang(s.lang), s.today, s.chaiCount ?? 0) });
+}
+
 const DRAFT_MODES: Mode[] = ['ASK_FIELD', 'CONFIRM_CONTRACTOR', 'CONFIRM_SANITY', 'CONFIRMING', 'ASK_WHAT_WRONG'];
 
 /** "Marathi mein bolo" works anywhere except during a PIN: switch, then carry on in the new language. */
@@ -1391,6 +1396,13 @@ function utterance(state: DialogState, rawText: string, confidence: number | und
     const who = switchPerson({ ...s, draft: null }, p);
     if (who) return who;
     if (isPinMode(s)) return failure(s, 'unknown');
+  }
+  // "Chai break" in the middle of something: the line, then the question that was waiting.
+  const busy = (DRAFT_MODES.includes(s.mode) && !!s.draft && !s.draft.auto) || s.mode === 'CONFIRM_UNDO' || s.mode === 'CONFIRM_FIX' || s.mode === 'CONFIRM_PROMISE';
+  if (p.intent === 'CHAI_BREAK' && busy) {
+    const said = chaiEffect(s);
+    const next = { ...s, chaiCount: (s.chaiCount ?? 0) + 1 };
+    return DRAFT_MODES.includes(s.mode) ? advance(ok(next), [said]) : { state: ok(next), effects: [said, ...reprompt(next), LISTEN] };
   }
   // "hatao" while an entry is still being confirmed: drop that draft. (The call's own offer or
   // guided question isn't the worker's entry: there, "pichhli entry hatao" undoes the last saved one.)
@@ -1564,11 +1576,8 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
     }
     case 'SMS_HELP':
       return { state: s, effects: [{ type: 'openSms' }, say(s, 'smsHow'), LISTEN] };
-    case 'CHAI_BREAK': {
-      const n = s.chaiCount ?? 0;
-      const line = chaiLine(replyLang(s.lang), s.today, n);
-      return reply({ ...s, chaiCount: n + 1 }, [say(s, 'chaiLine', { line })]);
-    }
+    case 'CHAI_BREAK':
+      return reply({ ...s, chaiCount: (s.chaiCount ?? 0) + 1 }, [chaiEffect(s)]);
     case 'ASK_PAYDAY':
       return reply(s, paydayReply(s, p));
     case 'SCHEMES': {

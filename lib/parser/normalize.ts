@@ -191,7 +191,7 @@ kw('GANG', 'सबको sabko सबका sabka humsab टोली toli ट�
 kw('HABIT', 'देता देते देती deta dete deti देतो deto देतात detat usually aamtaur');
 kw('KISDIN', 'kisdin');
 // "Chai break": one line about a right
-kw('CHAI', 'चाय chai chaay चहा chaha tea haqkibaat');
+kw('CHAI', 'चाय चाई चाइ चाए chai chaay chay chaye चहा chaha tea haqkibaat');
 // "Bank ka SMS aaya": paste or share the credit SMS
 kw('SMS', 'sms एसएमएस मैसेज मेसेज message msg संदेश');
 // "Pakki baat": the wage agreed at hiring

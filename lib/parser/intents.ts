@@ -60,7 +60,10 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   if (has('REPEAT') && quiet && tokens.length <= 5) return 'REPEAT';
 
   // "chai break" / "haq ki baat" / "चहा ब्रेक"
-  if (has('CHAI') && nums === 0 && tokens.length <= 5) return 'CHAI_BREAK';
+  // (the mic also writes "टी ब्रेक" or "छाय ब्रेक": only "break" makes those tea)
+  const breakSaid = tokens.some((t) => ['break', 'brek', 'ब्रेक', 'ब्रैक', 'बरेक'].includes(t.raw));
+  const teaHeard = tokens.some((t) => ['tea', 'टी', 'छाय', 'छाया', 'जाय', 'chhai', 'chhay'].includes(t.raw));
+  if ((has('CHAI') && quiet && tokens.length <= (breakSaid ? 8 : 5)) || (breakSaid && teaHeard && quiet && short)) return 'CHAI_BREAK';
 
   // "mera saal" / "saal bhar ka hisaab sunao" / "माझं वर्ष" / "my year" (not "is saal kitne din…")
   const mine = tokens.some((t) => ['mera', 'meraa', 'मेरा', 'माझं', 'माझे', 'my', 'hisaab', 'हिसाब', 'हिशोब', 'hishob'].includes(t.raw));
