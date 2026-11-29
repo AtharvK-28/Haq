@@ -20,7 +20,7 @@ No API keys, no accounts, no `.env`.
 
 ```bash
 git clone https://github.com/AtharvK-28/Haq.git && cd Haq
-docker compose up --build        # about 4 minutes the first time
+docker compose up --build        # 4 to 7 minutes the first time
 ```
 
 1. Open **http://localhost:3000** in **Chrome**. Press the mic. Say **"nahi"** to the first two questions.
