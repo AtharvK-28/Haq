@@ -57,7 +57,7 @@ Requires Node 20+.
 Open **http://localhost:3000/demo**. Every scene is one click away, on fictional demo data:
 
 - **Calling as** Raju, Sunita, Mohan or Imran (switches the caller ID).
-- **▶ Try it** buttons open the call and say the sentence for you (the same path as speaking or typing it); answer with the हाँ / नहीं buttons.
+- **▶ “…”** buttons (a sentence in quotes) open the call and say the sentence for you (the same path as speaking or typing it); answer with the हाँ / नहीं buttons.
 - **Pretend it's another day** (demo phones only): Diwali, Ramesh's Saturday payday, Christmas, Labour Day. A yellow "Demo date" chip shows while it's on.
 - **Pretend there's no signal**: the same code path as a real outage; entries wait on the phone and are sealed when it's switched back.
 - **Reset demo** restores everything.

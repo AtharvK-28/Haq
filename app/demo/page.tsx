@@ -39,9 +39,9 @@ interface Scene {
 const SCENES: Scene[] = [
   {
     n: 1, hi: 'सुबह की कॉल', en: 'A worker’s morning',
-    what: 'Raju calls. The app greets him, reminds him that Ramesh usually pays on Saturdays and that Suresh is 9 days late, then offers the labour-office file for Prakash (33 days unpaid).',
-    then: 'Say or press “haan”: the file opens. Then “Sab milke?”: “haan” again makes Raju the third to agree.',
-    actions: [{ kind: 'call', as: 'raju', label: 'Start Raju’s call' }],
+    what: 'Press the mic as Raju. The app greets Raju, says Suresh is 9 days late (and, on a Friday or Saturday, that Ramesh usually pays on Saturdays), then offers the labour-office file for Prakash (33 days unpaid).',
+    then: 'Say or press “haan”: the file opens. Then “Sab milke?”: “haan” again makes Raju the third to agree. Then the last day of work is offered again: “haan” and the money received is the whole entry.',
+    actions: [{ kind: 'call', as: 'raju', label: 'Be Raju, then press the mic' }],
   },
   {
     n: 2, hi: 'एक दिन का हिसाब', en: 'Log a day by voice',
