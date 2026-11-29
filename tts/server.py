@@ -21,7 +21,12 @@ import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from piper import PiperVoice, SynthesisConfig
+try:
+    from piper import PiperVoice, SynthesisConfig
+
+    HAS_PIPER = True
+except ImportError:  # the image was built without it: stay up, report no voices
+    HAS_PIPER = False
 
 logging.basicConfig(level=logging.INFO, format="[tts] %(message)s")
 log = logging.getLogger("tts")
@@ -55,12 +60,17 @@ def model_path(lang: str) -> Path:
 
 
 def available(lang: str) -> bool:
+    if not HAS_PIPER:
+        return False
     p = model_path(lang)
     return p.exists() and Path(f"{p}.json").exists()
 
 
 def download_missing() -> None:
     """Fetch any missing voice once. Failure is logged, never fatal."""
+    if not HAS_PIPER:
+        log.warning("piper is not installed; the app will use browser voices")
+        return
     missing = [VOICES[lang] for lang in VOICES if not available(lang)]
     if not missing:
         return
