@@ -161,12 +161,15 @@ export function DraftCard({ dialog, savedFlash, onAnswer }: { dialog: DialogStat
         </div>
         <StatusPill variant={dialog.mode === 'ASK_FIELD' || dialog.mode === 'ASK_WHAT_WRONG' ? 'info' : 'warning'} />
       </div>
-      {d.kind === 'work' && <Row deva={days > 1 ? 'रोज़ तय' : 'तय'} roman={days > 1 ? 'Per day' : 'Agreed'} value={pending(d.agreed)} />}
+      {d.lump && <Row deva="पूरे काम के" roman="Whole job" value={pending(d.agreed)} strong />}
+      {d.lump && d.paid ? <Row deva="मिले" roman="Received" value={formatINR(d.paid)} tone="paid" /> : null}
+      {d.theka && <Row deva={d.thekaDone ? 'ठेका पूरा' : 'ठेके का काम'} roman={d.thekaDone ? 'Contract finished' : 'Contract work'} value={d.thekaDone ? formatINR(d.agreed ?? 0) : '✓'} />}
+      {d.kind === 'work' && !d.theka && <Row deva={days > 1 ? 'रोज़ तय' : 'तय'} roman={days > 1 ? 'Per day' : 'Agreed'} value={pending(d.agreed)} />}
       {overtime > 0 && <Row deva="ओवरटाइम" roman={d.hours ? `Overtime · ${d.hours} h` : 'Overtime'} value={formatINR(overtime)} />}
       {(d.kind === 'work' || d.kind === 'payment') && (
         <>
           <Row deva="मिले" roman="Received" value={pending(d.paid)} tone="paid" />
-          {balance !== undefined && balance < 0 ? (
+          {d.theka && !d.thekaDone ? null : balance !== undefined && balance < 0 ? (
             // Paid more than was owed: the extra is an advance on the worker, never "−₹350 owed".
             <Row deva="आप पर एडवांस" roman="Advance (on you)" value={formatINR(-balance)} strong />
           ) : (
@@ -180,7 +183,7 @@ export function DraftCard({ dialog, savedFlash, onAnswer }: { dialog: DialogStat
           <Row deva="रकम" roman="Amount" value={pending(d.amount)} strong />
         </>
       )}
-      {d.kind === 'agreement' && (
+      {d.kind === 'agreement' && !d.lump && (
         <>
           <Row deva="रोज़" roman="Per day" value={pending(d.agreed)} strong />
           {d.days ? <Row deva="कितने दिन" roman="Days" value={String(d.days)} /> : null}

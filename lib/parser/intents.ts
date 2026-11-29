@@ -2,7 +2,7 @@
 
 import type { Intent, ParseContext } from '../types';
 import { hasKw, isKw, type Keyword, type Token } from './normalize';
-import { extractBuilder } from './entities';
+import { extractBuilder, extractDays, extractTheka } from './entities';
 
 const raw = (tokens: Token[]) => tokens.flatMap((t) => (t.kind === 'num' ? [] : [t.raw.toLowerCase()]));
 
@@ -15,6 +15,8 @@ function filedPhrase(tokens: Token[]): boolean {
   }
   return w.includes('kardi') || w.includes('dedi');
 }
+
+const THEKA_FINISHED = new Set(['khatam', 'khatm', 'खत्म', 'ख़त्म', 'complete', 'completed', 'finished', 'finish', 'done', 'over', 'संपला', 'संपलं', 'sampla', 'पूर्ण', 'purna', 'nipat']);
 
 /** "kya hua", "काय झालं", "what happened", "status". */
 function statusPhrase(tokens: Token[]): boolean {
@@ -70,6 +72,20 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // "helpline pe kya bolun?" / "labour line ko kya bataun": the case to say on the call
   // ("do" in "what do I tell" is a number word, so money words decide, not the count of numbers)
   if (has('HELPLINE') && !has('COMPLAINT') && !has('HEARING') && !has('TAY') && !has('MILE') && !has('DIYE')) return 'HELPLINE';
+
+  // Lump-sum work: finished, agreed, or asked about. "Theke pe kaam kiya" stays a day of work, and
+  // "theke ke 3000 diye" stays money received.
+  if (has('THEKA') && !has('COMPLAINT') && !has('UNDO') && !has('RECORD')) {
+    const w = raw(tokens);
+    const finished = w.some((x) => THEKA_FINISHED.has(x)) || (has('KUL') && w.some((x) => ['hua', 'हुआ', 'ho', 'हो', 'kiya', 'किया', 'झाला', 'झालं', 'zala', 'jhala'].includes(x)));
+    if (nums === 0 && (has('KITNA') || question || has('BAAKI'))) return 'THEKA_STATUS';
+    if (nums === 0 && finished && !has('NO')) return 'THEKA_DONE';
+    if (has('KIYA')) return 'LOG_WORK';
+    const t = extractTheka(tokens, extractDays(tokens).used);
+    if (t.total !== undefined) return 'THEKA_START';
+    if (t.paid !== undefined) return 'LOG_PAYMENT';
+    if (nums === 0 && (has('TAY') || has('PAKKI') || w.some((x) => ['liya', 'लिया', 'घेतला', 'घेतलं', 'ghetla', 'mila', 'मिला'].includes(x)))) return 'THEKA_START';
+  }
 
   // "Main mistri hoon" / "मी हेल्पर आहे": the skill level, said on its own (not "Ramesh mistri ke saath kaam kiya").
   if ((has('SKILLED') || has('SEMISKILLED') || has('UNSKILLED')) && nums === 0 && tokens.length <= 6 && !has('KAAM') && !has('KIYA') && !has('MILE') && !has('DIYE') && !has('TAY')) return 'SET_SKILL';

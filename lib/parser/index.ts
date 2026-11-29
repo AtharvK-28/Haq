@@ -5,7 +5,7 @@ import { normalize } from './normalize';
 import { detectIntent } from './intents';
 import {
   dateWasSaid, extractAmounts, extractContractor, extractCorrection, extractDate, extractDays, extractDueDate, extractName,
-  extractBuilder, extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractPiece, extractSite, savedContractorIn,
+  extractBuilder, extractTheka, extractNames, extractOvertime, extractPeriod, extractPerson, extractPlace, extractPiece, extractSite, savedContractorIn,
 } from './entities';
 import { hasKw, isKw } from './normalize';
 import type { Lang } from '../types';
@@ -98,6 +98,11 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
         // "kul 1950 tay" over 3 days → 650 a day
         if (a.agreed !== undefined && a.agreedIsTotal) a.agreed = Math.round(a.agreed / span.days);
       }
+      // "Theke pe kaam kiya, 2000": the job has its own price, so a bare number is money received.
+      if (kind === 'work' && hasKw(tokens, 'THEKA') && !hasKw(tokens, 'TAY') && a.agreed !== undefined) {
+        a.paid ??= a.agreed;
+        delete a.agreed;
+      }
       if (a.agreed !== undefined) fields.agreed = a.agreed;
       if (a.paid !== undefined) fields.paid = a.paid;
     }
@@ -166,6 +171,23 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     else if (any(['union', 'यूनियन', 'युनियन', 'sangathan', 'संगठन', 'संघटना', 'sanghatana'])) fields.office = 'union';
     else if (any(['police', 'पुलिस', 'पोलीस', 'thana', 'थाना', 'thane', 'ठाणे', 'chowki', 'चौकी'])) fields.office = 'police';
     else if (any(['helpline', 'हेल्पलाइन', '1800'])) fields.office = 'helpline';
+  }
+  // Lump-sum work: whose, the price, and any money already received.
+  if (intent === 'THEKA_START' || intent === 'THEKA_DONE' || intent === 'THEKA_STATUS') {
+    const site = extractPlace(tokens, ctx.contractors);
+    if (site && intent === 'THEKA_START') {
+      fields.site = site.display;
+      if (site.deva) deva.site = site.deva;
+    }
+    resolveContractor(false, site?.index);
+    fields.date = extractDate(tokens, ctx.today);
+    if (intent === 'THEKA_START') {
+      const span = extractDays(tokens);
+      if (span.days) fields.days = span.days;
+      const t = extractTheka(tokens, span.used);
+      if (t.total !== undefined) fields.agreed = t.total;
+      if (t.paid !== undefined) fields.paid = t.paid;
+    }
   }
   if (intent === 'SET_SKILL') fields.skill = hasKw(tokens, 'SEMISKILLED') ? 'semiskilled' : hasKw(tokens, 'SKILLED') ? 'skilled' : 'unskilled';
   // "Ramesh ki site Lodha builder ki hai": the builder, and the saved contractor if one is named.

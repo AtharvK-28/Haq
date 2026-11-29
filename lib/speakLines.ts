@@ -32,7 +32,8 @@ export function entryLine(e: Entry, c: Pick<Contractor, 'name' | 'aliases'> | un
   const date = dateWord(e.date, today, addDays(today, -1), addDays(today, -2), l);
   const contractor = who(c);
   const keyOf: Partial<Record<Entry['kind'], ReplyKey>> = {
-    work: 'lineWork',
+    work: e.thekaDone ? 'lineThekaDone' : e.theka ? 'lineThekaDay' : 'lineWork',
+    ...(e.lump ? { agreement: 'lineTheka' as const } : {}),
     payment: e.advance ? 'lineAdvance' : 'linePayment',
     nowork: 'lineNoWork',
     promise: 'linePromise',
@@ -48,6 +49,7 @@ export function entryLine(e: Entry, c: Pick<Contractor, 'name' | 'aliases'> | un
       date,
       contractor,
       agreed: formatINR(e.agreed),
+      total: formatINR(e.lump ?? 0),
       paid: formatINR(e.paid),
       amount: formatINR(e.amount ?? 0),
       due: e.dueDate ? dateWord(e.dueDate, today, addDays(today, -1), addDays(today, -2), l) : date,

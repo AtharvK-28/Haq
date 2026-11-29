@@ -345,6 +345,32 @@ export function extractOvertime(tokens: Token[]): { overtime?: number; hours?: n
   return out;
 }
 
+/**
+ * "Pura kaam 20000 ka theka, 5000 advance mila": the price for the whole job, and any money already
+ * received. A number tied to "mile"/"diye" or beside "advance" is money received.
+ */
+export function extractTheka(tokens: Token[], skip: Set<number>): { total?: number; paid?: number } {
+  const out: { total?: number; paid?: number } = {};
+  tokens.forEach((t, i) => {
+    if (t.kind !== 'num' || skip.has(i)) return;
+    const before = neighbour(tokens, i, -1);
+    // "advance 5000"; and after the price, "received 4000" / "mile 4000"
+    let received = isKw(before, 'ADVANCE') || (out.total !== undefined && isKw(before, 'MILE', 'DIYE'));
+    for (let j = i + 1; j < tokens.length; j++) {
+      const n = tokens[j];
+      if (isKw(n, 'MILE', 'DIYE')) received = true;
+      if (isKw(n, 'MONEY', 'ADVANCE') || (n.kind === 'word' && FILLER.has(n.raw))) {
+        if (isKw(n, 'ADVANCE')) received = true;
+        continue;
+      }
+      break;
+    }
+    if (received) out.paid ??= t.value;
+    else out.total ??= t.value;
+  });
+  return out;
+}
+
 const SAID_TAIL = new Set(['hai', 'है', 'aahe', 'आहे', 'tha', 'था', 'thi', 'थी', 'hota', 'होता', 'hoti', 'होती']);
 
 /**

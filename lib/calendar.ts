@@ -1,10 +1,11 @@
 // The diary as a month calendar: each day worked-and-paid, worked-but-unpaid, no work, or nothing. Pure.
 
 import type { Entry } from './types';
-import { activeEntries } from './money';
+import { activeEntries, isWorkDay } from './money';
 import { unpaidByDay } from './hotspots';
 
-export type DayState = 'paid' | 'unpaid' | 'nowork' | 'none';
+/** theka: worked on a lump-sum job (nothing is due for the day itself). */
+export type DayState = 'paid' | 'unpaid' | 'theka' | 'nowork' | 'none';
 
 export interface CalDay {
   date: string;
@@ -53,7 +54,7 @@ export function buildMonth(entries: Entry[], month: string): CalMonth {
     const due = live.filter((e) => DUE_KINDS.has(e.kind) && e.dueDate === date && e.date !== date);
     const work = on.filter((e) => e.kind === 'work');
     const owed = work.reduce((s, e) => s + (left.get(e.id) ?? 0), 0);
-    const state: DayState = work.length ? (owed > 0 ? 'unpaid' : 'paid') : on.some((e) => e.kind === 'nowork') ? 'nowork' : 'none';
+    const state: DayState = work.length ? (owed > 0 ? 'unpaid' : work.every((e) => e.theka && !e.thekaDone) ? 'theka' : 'paid') : on.some((e) => e.kind === 'nowork') ? 'nowork' : 'none';
     days.push({
       date,
       state,
@@ -63,7 +64,8 @@ export function buildMonth(entries: Entry[], month: string): CalMonth {
       ids: [...on, ...due].map((e) => e.id),
     });
   }
-  const worked = days.filter((d) => d.state === 'paid' || d.state === 'unpaid');
+  const dates = new Set(live.filter(isWorkDay).map((e) => e.date));
+  const worked = days.filter((d) => dates.has(d.date));
   const unpaid = days.filter((d) => d.state === 'unpaid');
   return {
     month,

@@ -8,6 +8,7 @@
 
 import type { Entry } from './types';
 import { activeEntries, daysBetween } from './money';
+import { openThekas } from './theka';
 
 /** Work days after the latest advance before a debt that has not fallen is worth asking about. */
 export const STUCK_WORK_DAYS = 10;
@@ -53,7 +54,7 @@ export function peshgiSignals(entries: Entry[]): PeshgiSignal[] {
     const cut = mine.filter((e) => e.kind === 'deduction').reduce((s, e) => s + (e.amount ?? 0), 0);
     const base = { contractorId: id, since, advance, debt, days, advanced, cut };
     if (advanced > 0 && cut > advanced) out.push({ ...base, kind: 'overcut' });
-    else if (debt > 0 && advance > 0 && days >= STUCK_WORK_DAYS && debt >= advance) out.push({ ...base, kind: 'stuck' });
+    else if (debt > 0 && advance > 0 && days >= STUCK_WORK_DAYS && debt >= advance && debt > openThekas(mine, id).reduce((s, t) => s + (t.lump ?? 0), 0)) out.push({ ...base, kind: 'stuck' });
   }
   return out;
 }

@@ -112,7 +112,9 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
     const what = e.kind === 'nowork' ? detail : [kindLabel(e, lang), detail].filter(Boolean).join(' · ');
     const owed = left.get(e.id) ?? 0;
     lines[e.id] =
-      e.kind === 'work'
+      e.kind === 'work' && e.theka && !e.thekaDone
+        ? { who, what, ...(e.paid ? { money: `+${formatINR(e.paid)}` } : {}), tone: 'muted' }
+        : e.kind === 'work'
         ? { who, what, money: owed > 0 ? `${formatINR(owed)} ${t3(lang, 'बाकी', 'बाकी', 'unpaid')}` : `✓ ${formatINR(e.agreed)}`, tone: owed > 0 ? 'owed' : 'paid' }
         : e.kind === 'payment'
           ? { who, what, money: `+${formatINR(e.paid)}`, tone: 'paid' }
@@ -131,7 +133,12 @@ export default async function DiaryPage({ searchParams }: { searchParams: { phon
     let sub = detail;
     const details: Array<[string, string]> = [[t3(lang, 'तारीख', 'तारीख', 'Date'), dayLabel(e.date, today, lang)]];
     if (undone) chip = { text: t3(lang, 'हटाई गई', 'काढली', 'Undone'), tone: 'danger' };
-    else if (e.kind === 'work') {
+    else if (e.kind === 'work' && e.theka && !e.thekaDone) {
+      // A day on a lump-sum job: no wage of its own, so neither owed nor paid.
+      chip = { text: t3(lang, 'ठेका', 'ठेका', 'contract'), tone: 'muted' };
+      sub = [e.site, detail, e.paid ? `${t3(lang, 'मिले', 'मिळाले', 'received')} ${formatINR(e.paid)}` : ''].filter(Boolean).join(' · ');
+      if (e.site) details.push([t3(lang, 'साइट', 'साइट', 'Site'), e.site]);
+    } else if (e.kind === 'work') {
       chip = owed > 0 ? { text: `${t3(lang, 'बाकी', 'बाकी', 'owed')} ${formatINR(owed)}`, tone: 'owed' } : { text: `${t3(lang, 'पूरा मिला', 'पूर्ण मिळाले', 'paid')} ✓`, tone: 'paid' };
       // By the piece, the measure comes first: it is what a dispute is about.
       const money = `${t3(lang, 'तय', 'ठरले', 'agreed')} ${formatINR(e.agreed)} · ${t3(lang, 'मिले', 'मिळाले', 'received')} ${formatINR(e.paid)}`;

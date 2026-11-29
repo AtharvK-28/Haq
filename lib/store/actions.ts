@@ -10,6 +10,7 @@ import { voidedIds } from '../money';
 import { corroborationFor } from '../corroborate';
 import { findCoworker } from '../witness';
 import { roundGeo, validGeo } from '../geo';
+import { openThekas } from '../theka';
 
 // 'photo' entries are only made by /api/photo, which hashes the picture itself.
 const KINDS: EntryKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'broken', 'nowork', 'agreement', 'complaint', 'goal', 'saving', 'void'];
@@ -40,6 +41,10 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
   if (entry.pieceRate !== undefined && !measure(entry.pieceRate, 10_000)) return 'pieceRate must be a positive rate';
   if (entry.pieceUnit !== undefined && entry.pieceUnit !== 'sqft' && entry.pieceUnit !== 'rft') return 'unknown piece unit';
   if ((entry.pieceRate !== undefined || entry.pieceUnit !== undefined) && entry.pieceQty === undefined) return 'a piece rate needs its measure';
+  // Lump-sum work: a total on an agreement; the days and the end point at it.
+  if (entry.lump !== undefined && (entry.kind !== 'agreement' || !validAmount(entry.lump) || entry.lump === 0)) return 'lump must be a whole total on an agreement';
+  if (entry.theka !== undefined && (entry.kind !== 'work' || typeof entry.theka !== 'string' || entry.theka.length > 60)) return 'theka must be an agreement id on work';
+  if (entry.thekaDone !== undefined && (entry.thekaDone !== true || !entry.theka)) return 'a finished theka needs its agreement';
   if (entry.geo !== undefined && !validGeo(entry.geo)) return 'geo must be { lat, lon, acc }';
   return undefined;
 }
@@ -87,6 +92,11 @@ export function saveEntry(db: DB, worker: Worker, entry: Entry, contractor?: Con
     entry.paid = 0;
   }
   const chain = db.entries.filter((e) => e.workerId === worker.id);
+  if (entry.theka && !chain.some((e) => e.id === entry.id)) {
+    const job = chain.find((e) => e.id === entry.theka && e.kind === 'agreement' && !!e.lump && e.contractorId === entry.contractorId);
+    if (!job) return 'unknown theka';
+    if (entry.thekaDone && !openThekas(chain, entry.contractorId).some((e) => e.id === job.id)) return 'this theka is already finished';
+  }
   let needsContractor = !OWN_KINDS.has(entry.kind);
   if (entry.kind === 'void') {
     const target = chain.find((e) => e.id === entry.voids);

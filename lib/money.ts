@@ -27,6 +27,11 @@ export function activeEntries(entries: Entry[]): Entry[] {
   return entries.filter((e) => e.confirmed && e.kind !== 'void' && !voided.has(e.id));
 }
 
+/** A day of work (the end of a theka is money owed, not a day). */
+export function isWorkDay(e: Entry): boolean {
+  return e.kind === 'work' && !e.thekaDone;
+}
+
 export interface ContractorBalance {
   id: string;
   name: string;
@@ -52,7 +57,8 @@ export function balanceFor(entries: Entry[], contractorId: string): { balance: n
 
 export function balances(entries: Entry[], contractors: Contractor[]): { total: number; byContractor: ContractorBalance[] } {
   const byContractor = contractors.map((c) => ({ id: c.id, name: c.name, site: c.defaultSite, ...balanceFor(entries, c.id) }));
-  return { total: byContractor.reduce((s, b) => s + b.balance, 0), byContractor };
+  // What is owed, as the voice says it: an advance from one contractor doesn't reduce another's debt.
+  return { total: byContractor.reduce((s, b) => s + Math.max(0, b.balance), 0), byContractor };
 }
 
 export interface PeriodSummary {
@@ -68,7 +74,7 @@ export interface PeriodSummary {
 export function summarize(entries: Entry[], from: string, to: string, contractorId?: string): PeriodSummary {
   const all = activeEntries(entries).filter((e) => !contractorId || e.contractorId === contractorId);
   const inRange = all.filter((e) => e.date >= from && e.date <= to);
-  const workDates = new Set(inRange.filter((e) => e.kind === 'work').map((e) => e.date));
+  const workDates = new Set(inRange.filter(isWorkDay).map((e) => e.date));
   return {
     days: workDates.size,
     earned: inRange.reduce((s, e) => s + e.agreed, 0),

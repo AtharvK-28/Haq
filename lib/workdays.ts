@@ -5,7 +5,7 @@
 // certificate. Pure.
 
 import type { Contractor, Entry, Lang, Worker } from './types';
-import { activeEntries } from './money';
+import { activeEntries, isWorkDay } from './money';
 import { addDays } from './parser/entities';
 
 export const WELFARE_DAYS = 90;
@@ -25,7 +25,7 @@ export interface WorkDays {
 export function workDays(entries: Entry[], contractors: Contractor[], today: string, corroborated: Map<string, number> = new Map()): WorkDays {
   const from = addDays(today, -364);
   const names = new Map(contractors.map((c) => [c.id, c]));
-  const work = activeEntries(entries).filter((e) => e.kind === 'work' && e.date >= from && e.date <= today);
+  const work = activeEntries(entries).filter((e) => isWorkDay(e) && e.date >= from && e.date <= today);
   const dates = new Set(work.map((e) => e.date));
   const corroboratedDates = new Set(work.filter((e) => (corroborated.get(e.id) ?? 0) > 0).map((e) => e.date));
 

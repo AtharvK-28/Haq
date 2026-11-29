@@ -66,6 +66,7 @@ export function entryHash(e: Entry, prevHash: string): string {
       photoHash: e.photoHash, ref: e.ref, bank: e.bank, bankRef: e.bankRef, rate: e.rate, plannedDays: e.plannedDays,
       stage: e.stage, office: e.office, label: e.label, withdraw: e.withdraw,
       pieceQty: e.pieceQty, pieceUnit: e.pieceUnit, pieceRate: e.pieceRate, geo: e.geo,
+      lump: e.lump, theka: e.theka, thekaDone: e.thekaDone,
     }).filter(([, v]) => v !== undefined),
   );
   if (Object.keys(extra).length) facts.push(extra);

@@ -2,7 +2,7 @@
 // to read out (or have read out) to a counsellor. Pure. The words live in replies.ts; this picks them.
 
 import type { Contractor, Entry } from './types';
-import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince } from './money';
+import { activeEntries, balanceFor, daysBetween, formatINR, isWorkDay, unpaidSince } from './money';
 import { addDays, devaName } from './parser';
 import { countWord, dateWord, type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars } from './dialog/replies';
 
@@ -28,7 +28,7 @@ export function caseFacts(entries: Entry[], contractor: Contractor, today: strin
   const mine = activeEntries(entries).filter((e) => e.contractorId === contractor.id);
   const owed = balanceFor(entries, contractor.id).balance;
   if (owed <= 0) return undefined;
-  const work = mine.filter((e) => e.kind === 'work').sort((a, b) => a.date.localeCompare(b.date));
+  const work = mine.filter(isWorkDay).sort((a, b) => a.date.localeCompare(b.date));
   const since = unpaidSince(entries, contractor.id);
   const site = [...work].reverse().find((e) => e.site)?.site ?? contractor.defaultSite;
   return {

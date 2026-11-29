@@ -40,7 +40,9 @@ export function kindLabel(e: Entry, lang: Lang): string {
     case 'incident': return t(lang, 'काम पर चोट', 'कामावर दुखापत', 'Injury at work');
     case 'nowork': return t(lang, 'काम नहीं मिला', 'काम मिळालं नाही', 'No work');
     case 'photo': return t(lang, 'फ़ोटो सबूत', 'फोटो पुरावा', 'Photo proof');
-    case 'agreement': return t(lang, 'पक्की बात', 'पक्की बोलणी', 'Agreement at hiring');
+    case 'agreement':
+      if (e.lump) return t(lang, 'ठेका (पूरा काम)', 'ठेका (संपूर्ण काम)', 'Contract (whole job)');
+      return t(lang, 'पक्की बात', 'पक्की बोलणी', 'Agreement at hiring');
     case 'goal': return t(lang, 'बचत का लक्ष्य', 'बचतीचं लक्ष्य', 'Savings goal');
     case 'saving': return e.withdraw ? t(lang, 'गुल्लक से निकाले', 'बचतीतून काढले', 'Taken out of savings') : t(lang, 'गुल्लक में डाले', 'बचतीत टाकले', 'Put into savings');
     case 'complaint':
@@ -52,13 +54,19 @@ export function kindLabel(e: Entry, lang: Lang): string {
   }
 }
 
-/** The second line for a note, or the extras of a work day ("आधा दिन · ओवरटाइम ₹150"). */
 /** The site, with the measure for piece work ("Borivali · 200 sq ft × ₹15"), for paper tables. */
 export function siteCell(e: Entry, lang: Lang): string {
   const piece = e.kind === 'work' && e.pieceQty !== undefined ? noteDetail({ ...e, half: undefined, overtime: undefined }, lang) : '';
-  return [e.site, piece].filter(Boolean).join(' · ') || '—';
+  return [e.site, piece, thekaWord(e, lang)].filter(Boolean).join(' · ') || '—';
 }
 
+/** "ठेके का काम" / "ठेका पूरा" for lump-sum work. */
+export function thekaWord(e: Entry, lang: Lang): string {
+  if (e.thekaDone) return t(lang, 'ठेका पूरा', 'ठेका पूर्ण', 'contract finished');
+  return e.theka ? t(lang, 'ठेके का काम', 'ठेक्याचं काम', 'contract work') : '';
+}
+
+/** The second line for a note, or the extras of a work day ("आधा दिन · ओवरटाइम ₹150"). */
 export function noteDetail(e: Entry, lang: Lang): string {
   const by = (date: string) => t(lang, `${shortDate(date)} तक`, `${shortDate(date)} पर्यंत`, `by ${shortDate(date)}`);
   const amount = e.amount !== undefined ? formatINR(e.amount) : '';
@@ -69,6 +77,7 @@ export function noteDetail(e: Entry, lang: Lang): string {
     case 'deduction':
       return [amount, t(lang, 'बाकी में से नहीं घटाया', 'बाकीतून कमी केली नाही', 'not taken off what is owed')].filter(Boolean).join(' · ');
     case 'agreement': {
+      if (e.lump) return [formatINR(e.lump), e.site].filter(Boolean).join(' · ');
       const rate = e.rate ? t(lang, `रोज़ ${formatINR(e.rate)}`, `रोज ${formatINR(e.rate)}`, `${formatINR(e.rate)}/day`) : '';
       const days = e.plannedDays ? t(lang, `${e.plannedDays} दिन`, `${e.plannedDays} दिवस`, `${e.plannedDays} days`) : '';
       return [rate, days, e.site].filter(Boolean).join(' · ');
@@ -93,6 +102,7 @@ export function noteDetail(e: Entry, lang: Lang): string {
         const unit = e.pieceUnit === 'rft' ? t(lang, 'रनिंग फ़ुट', 'रनिंग फूट', 'running ft') : t(lang, 'स्क्वेयर फ़ुट', 'चौरस फूट', 'sq ft');
         parts.push(`${e.pieceQty} ${unit}${e.pieceRate !== undefined ? ` × ${formatINR(e.pieceRate)}` : ''}`);
       }
+      if (e.theka) parts.push(thekaWord(e, lang));
       if (e.half) parts.push(t(lang, 'आधा दिन', 'अर्धा दिवस', 'half day'));
       if (e.overtime) {
         const hours = e.hours ? t(lang, `${e.hours} घंटे `, `${e.hours} तास `, `${e.hours} h `) : '';

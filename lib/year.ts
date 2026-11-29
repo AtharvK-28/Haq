@@ -1,7 +1,7 @@
 // "Mera saal": a worker's year in numbers, for someone nobody ever counted. Pure.
 
 import type { Contractor, Entry } from './types';
-import { activeEntries, balances } from './money';
+import { activeEntries, balances, isWorkDay } from './money';
 import { addDays } from './parser/entities';
 import { dayWage } from './minwage';
 import { unpaidByDay } from './hotspots';
@@ -12,7 +12,7 @@ export function wallBricks(entries: Entry[], today: string): Array<{ date: strin
   const from = addDays(today, -364);
   const days = new Map<string, number>();
   for (const e of activeEntries(entries)) {
-    if (e.kind !== 'work' || e.date < from || e.date > today) continue;
+    if (!isWorkDay(e) || e.date < from || e.date > today) continue;
     days.set(e.date, (days.get(e.date) ?? 0) + (left.get(e.id) ?? 0));
   }
   return [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, unpaid]) => ({ date, unpaid }));
@@ -40,7 +40,7 @@ export interface YearReview {
 export function yearReview(entries: Entry[], contractors: Contractor[], today: string, minDaily?: number): YearReview {
   const from = addDays(today, -364);
   const live = activeEntries(entries).filter((e) => e.date >= from && e.date <= today);
-  const work = live.filter((e) => e.kind === 'work');
+  const work = live.filter(isWorkDay);
   const dates = [...new Set(work.map((e) => e.date))].sort();
   const byBoss = new Map<string, Set<string>>();
   const byMonth = new Map<string, Set<string>>();

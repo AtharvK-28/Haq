@@ -16,7 +16,7 @@ export type Keyword =
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
   | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW'
-  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE' | 'BUILDER' | 'SKILLED' | 'SEMISKILLED' | 'UNSKILLED';
+  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE' | 'BUILDER' | 'SKILLED' | 'SEMISKILLED' | 'UNSKILLED' | 'THEKA';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -162,6 +162,8 @@ kw('BUILDER', 'builder बिल्डर बिल्डरची बिल्�
 kw('SKILLED', 'mistri मिस्त्री मिस्तरी mistry kaarigar karigar कारीगर गवंडी gavandi mason carpenter सुतार sutar बढ़ई badhai painter पेंटर plumber प्लंबर electrician इलेक्ट्रीशियन इलेक्ट्रिशियन welder वेल्डर fitter फिटर tiler skilled कुशल kushal');
 kw('SEMISKILLED', 'semiskilled अर्धकुशल ardhkushal');
 kw('UNSKILLED', 'helper हेल्पर हेल्परच beldar बेलदार बिगारी bigari labourer coolie कुली unskilled अकुशल akushal');
+// Lump-sum work: "pura kaam 20000 ka theka", "उक्तं काम", "a contract for 20000"
+kw('THEKA', 'theka thekaa theke ठेका ठेके ठेक्याचं ठेक्याचे ठेक्याचा ठेक्यावर ठेक्यात उक्तं उक्ते उक्ता ukta ukte contract lumpsum');
 // India Labourline: "helpline pe kya bolun?"
 kw('HELPLINE', 'helpline हेल्पलाइन हेल्पलाईन labourline लेबरलाइन लेबरलाईन helplinela हेल्पलाइनला हेल्पलाईनला लेबरलाइनला helplinevar हेल्पलाइनवर');
 

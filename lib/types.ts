@@ -167,6 +167,12 @@ export interface Entry {
   pieceQty?: number;
   pieceUnit?: 'sqft' | 'rft';
   pieceRate?: number;
+  /** agreement: one price for the whole job ("pura kaam 20,000 ka theka"), instead of a day rate. */
+  lump?: number;
+  /** work: the theka (agreement id) this day, or its completion, belongs to. */
+  theka?: string;
+  /** work: the theka is finished; `agreed` is its total. Not a day of work by itself. */
+  thekaDone?: boolean;
   /** work: where the phone was when it was saved (opt-in in Settings; about 100 m). */
   geo?: { lat: number; lon: number; acc: number };
   /** complaint: filed, a hearing date (in dueDate), or closed. */
@@ -227,6 +233,10 @@ export type Intent =
   | 'SET_BUILDER'
   /** "Main mistri hoon" / "मी हेल्पर आहे": the skill level the legal minimum depends on. */
   | 'SET_SKILL'
+  /** Lump-sum work: agreed, finished, or asked about. */
+  | 'THEKA_START'
+  | 'THEKA_DONE'
+  | 'THEKA_STATUS'
   | 'LOG_WORK'
   | 'LOG_PAYMENT'
   | 'ASK_BALANCE'

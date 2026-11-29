@@ -7,7 +7,7 @@
 // one aggregator in 2026 (₹22,463 a month ÷ 26 working days). Check it against the gazette.
 
 import type { Entry, Skill } from './types';
-import { activeEntries } from './money';
+import { activeEntries, isWorkDay } from './money';
 
 export interface MinWage {
   /** ₹ per day. */
@@ -66,7 +66,7 @@ export function minWageFromEnv(env: Record<string, string | undefined>): MinWage
 
 /** A full day's wage, without overtime. Half days are not compared. */
 export function dayWage(e: Entry): number | undefined {
-  if (e.kind !== 'work' || e.half) return undefined;
+  if (!isWorkDay(e) || e.half) return undefined;
   const base = e.agreed - (e.overtime ?? 0);
   return base > 0 ? base : undefined;
 }

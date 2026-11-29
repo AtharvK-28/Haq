@@ -18,9 +18,10 @@ import { MAX_HOUSEHOLD, normalizePhone } from '../phone';
 import { nameSimilarity } from '../parser/fuzzy';
 import { DEFAULT_MIN_WAGE, wageGap } from '../minwage';
 import { parse, addDays, matchContractor, devaName, romanToDeva, hasDevanagari, MAX_DAYS } from '../parser';
-import { activeEntries, balanceFor, formatINR, formatNum, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
+import { activeEntries, balanceFor, formatINR, formatNum, isWorkDay, median, overdue, OVERDUE_DAYS, summarize, unpaidSince } from '../money';
 import { workDays } from '../workdays';
 import { caseFacts, caseLines, oldestCase } from '../caseSummary';
+import { openTheka, openThekas, thekaProgress } from '../theka';
 import {
   checkExtra, countWord, dateWord, dueWord, joinNames, weekdayWord, periodWord, renderReply, replyLang, sitePlace, withContractor, workExtra,
   type Bilingual, type ReplyKey, type ReplyLang, type ReplyVars,
@@ -56,7 +57,7 @@ export type Mode =
 export type DraftKind = 'work' | 'payment' | 'promise' | 'deduction' | 'incident' | 'agreement';
 const DRAFT_KINDS: DraftKind[] = ['work', 'payment', 'promise', 'deduction', 'incident', 'agreement'];
 const KIND_OF: Partial<Record<Intent, DraftKind>> = {
-  LOG_WORK: 'work', LOG_PAYMENT: 'payment', PROMISE: 'promise', DEDUCTION: 'deduction', INCIDENT: 'incident', AGREEMENT: 'agreement',
+  LOG_WORK: 'work', LOG_PAYMENT: 'payment', PROMISE: 'promise', DEDUCTION: 'deduction', INCIDENT: 'incident', AGREEMENT: 'agreement', THEKA_START: 'agreement',
 };
 
 export interface Draft {
@@ -97,6 +98,11 @@ export interface Draft {
   crew?: string[];
   transcript: string;
   sanityOk?: boolean;
+  /** Agreement: one price for the whole job (`agreed` is that total, `paid` what was already received). */
+  lump?: boolean;
+  /** Work: the theka this day (or its completion) belongs to. */
+  theka?: string;
+  thekaDone?: boolean;
   /** Made by the call to guide (or offered from the last day): nothing has been said into it yet. */
   auto?: boolean;
 }
@@ -407,7 +413,11 @@ function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
   }
   if (next.kind === 'work') {
     if (f.days) next.days = f.days;
-    if (f.agreed !== undefined) next.agreed = f.agreed;
+    if (f.agreed !== undefined) {
+      next.agreed = f.agreed;
+      // A wage said for the day: not the theka's work (unless this is the theka's own total).
+      if (!next.thekaDone) delete next.theka;
+    }
     if (f.half) next.half = true;
     if (f.overtime !== undefined) next.overtime = f.overtime;
     if (f.hours !== undefined) next.hours = f.hours;
@@ -419,6 +429,8 @@ function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
     }
     if (f.crew?.length) next.crew = f.crew;
   }
+  if (p.intent === 'THEKA_START') next.lump = true;
+  if (next.lump && f.paid !== undefined) next.paid = f.paid;
   if (next.kind === 'agreement') {
     // Pakki baat: `agreed` holds the day rate, `days` the planned days.
     if (f.agreed !== undefined) next.agreed = f.agreed;
@@ -447,6 +459,7 @@ function applyCorrection(state: DialogState, d: Draft, c: NonNullable<ParseField
   if ((field === 'agreed' || field === 'paid') && typeof c.to === 'number' && note) next.amount = c.to;
   else if (field === 'agreed' && typeof c.to === 'number') {
     next.agreed = c.to;
+    if (!next.thekaDone) delete next.theka;
     // The measure × rate no longer gives this wage
     delete next.pieceQty;
     delete next.pieceUnit;
@@ -462,7 +475,7 @@ function applyCorrection(state: DialogState, d: Draft, c: NonNullable<ParseField
 
 /** The worker's usual day wage (for this contractor if known), from full days already saved. */
 function usualWage(state: DialogState, contractorId: string | undefined): number | undefined {
-  const full = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.half && !e.overtime && !e.pieceQty);
+  const full = activeEntries(state.entries).filter((e) => isWorkDay(e) && e.agreed > 0 && !e.half && !e.overtime && !e.pieceQty);
   const mine = full.filter((e) => e.contractorId === contractorId);
   return median((mine.length ? mine : full).map((e) => e.agreed));
 }
@@ -476,7 +489,7 @@ export function agreementFor(entries: Entry[], contractorId: string | undefined,
 }
 
 export function sanityIssue(state: DialogState, d: Draft): Effect | null {
-  if (d.kind !== 'work' || d.agreed === undefined || d.paid === undefined) return null;
+  if (d.kind !== 'work' || d.agreed === undefined || d.paid === undefined || d.theka) return null;
   const n = daysOf(d);
   const ot = d.overtime ?? 0;
   const total = d.agreed * n + ot;
@@ -489,7 +502,7 @@ export function sanityIssue(state: DialogState, d: Draft): Effect | null {
   if (pact?.rate && !piece && !d.half && d.agreed > 0 && d.agreed !== pact.rate) {
     return say(state, 'agreementMismatch', { date: dateVar(state, pact.date), rate: formatNum(pact.rate), agreed });
   }
-  const past = activeEntries(state.entries).filter((e) => e.kind === 'work' && e.agreed > 0 && !e.pieceQty).map((e) => e.agreed);
+  const past = activeEntries(state.entries).filter((e) => isWorkDay(e) && e.agreed > 0 && !e.pieceQty).map((e) => e.agreed);
   const med = median(past);
   if (!piece && (d.agreed > 5000 || (med !== undefined && d.agreed > 3 * med))) return say(state, 'suspiciousHigh', { agreed });
   // Overtime on its own ("2 ghante overtime, 150") has no day wage.
@@ -508,6 +521,10 @@ function readBack(state: DialogState, d: Draft): Effect {
   const paid = d.paid ?? 0;
   switch (d.kind) {
     case 'payment': {
+      // Money on a running theka: received so far, out of its total.
+      const running = openTheka(state.entries, d.contractorId, d.date);
+      const extraPaid = paid - currentBalance(state, d.contractorId);
+      if (running && extraPaid > 0) return say(state, 'thekaPayQ', { date, contractor, paid: formatNum(paid), got: formatINR(extraPaid), total: formatINR(running.lump ?? 0) });
       if (d.advance) return say(state, 'confirmAdvance', { date, contractor, paid: formatNum(paid) });
       const after = currentBalance(state, d.contractorId) - paid;
       if (after < 0) {
@@ -534,6 +551,11 @@ function readBack(state: DialogState, d: Draft): Effect {
       if (!d.site) return say(state, 'confirmIncidentNoSite', { date, contractor });
       return say(state, 'confirmIncident', { date, contractor, site: placeVar(d.site, d.siteDeva) });
     case 'agreement': {
+      if (d.lump) {
+        const total = d.agreed ?? 0;
+        const vars: ReplyVars = { contractor, place: sitePlace(d.site ? placeVar(d.site, d.siteDeva) : undefined, lang), total: formatINR(total) };
+        return d.paid ? say(state, 'thekaQGot', { ...vars, got: formatINR(d.paid), left: formatINR(Math.max(0, total - d.paid)) }) : say(state, 'thekaQ', vars);
+      }
       const n = d.days;
       const days: Bilingual = !n
         ? { deva: '', roman: '' }
@@ -547,6 +569,18 @@ function readBack(state: DialogState, d: Draft): Effect {
     }
     case 'work':
       break;
+  }
+  const job = d.theka ? state.entries.find((e) => e.id === d.theka) : undefined;
+  if (d.thekaDone && job) {
+    const { got } = thekaProgress(state.entries, job);
+    const total = d.agreed ?? 0;
+    return say(state, 'thekaDoneQ', { contractor, total: formatINR(total), got: formatINR(got + paid), left: formatINR(Math.max(0, total - got - paid)) });
+  }
+  if (job) {
+    const n = daysOf(d);
+    const from = dateVar(state, addDays(d.date, -(n - 1)));
+    const when: Bilingual = n > 1 ? { deva: `${from.deva}–${date.deva}`, roman: `${from.roman}–${date.roman}` } : date;
+    return say(state, 'thekaDayQ', { date: when, contractor, place: sitePlace(d.site ? placeVar(d.site, d.siteDeva) : undefined, lang), paid: formatNum(paid) });
   }
   const agreed = d.agreed ?? 0;
   const ot = d.overtime ?? 0;
@@ -624,6 +658,11 @@ function advance(state: DialogState, pre: Effect[] = []): Step {
   if (d.kind === 'deduction' && d.amount === undefined) return ask('amount');
   if (d.kind === 'agreement' && d.agreed === undefined) return ask('agreed');
   if (d.kind === 'work') {
+    // A day with a contractor whose theka is running, and no wage said: work on the theka (read back).
+    if (d.agreed === undefined && d.pieceQty === undefined && d.overtime === undefined) {
+      const job = openTheka(s0.entries, d.contractorId, d.date);
+      if (job) d = { ...d, theka: job.id, agreed: 0 };
+    }
     // With a pakki baat, its rate is the day's wage unless said otherwise (read back to confirm).
     const pact = agreementFor(s0.entries, d.contractorId, d.date);
     // "Aadha din": half the agreed or usual wage, read back so the worker can correct it.
@@ -648,7 +687,10 @@ function extras(d: Draft): Partial<Entry> {
   const out: Partial<Entry> = {};
   if (d.kind === 'payment' && d.advance) out.advance = true;
   if (d.kind === 'agreement') {
-    if (d.agreed !== undefined) out.rate = d.agreed;
+    if (d.agreed !== undefined) {
+      if (d.lump) out.lump = d.agreed;
+      else out.rate = d.agreed;
+    }
     if (d.days) out.plannedDays = d.days;
   }
   if (d.kind === 'payment' && d.bank) {
@@ -656,6 +698,8 @@ function extras(d: Draft): Partial<Entry> {
     if (d.bankRef) out.bankRef = d.bankRef;
   }
   if (d.kind === 'work') {
+    if (d.theka) out.theka = d.theka;
+    if (d.thekaDone) out.thekaDone = true;
     if (d.half) out.half = true;
     if (d.overtime !== undefined) out.overtime = d.overtime;
     if (d.hours !== undefined) out.hours = d.hours;
@@ -686,7 +730,7 @@ function draftToEntry(state: DialogState, d: Draft, now: string): Entry {
     date: d.date,
     // Saved entries carry overtime inside `agreed`, so a draft does too.
     agreed: d.kind === 'work' ? (d.agreed ?? 0) + (d.overtime ?? 0) : 0,
-    paid: money ? d.paid ?? 0 : 0,
+    paid: money || d.lump ? d.paid ?? 0 : 0,
     transcript: d.transcript,
     confirmed: false,
     createdAt: now,
@@ -714,6 +758,8 @@ export function entryToDraft(state: DialogState, e: Entry): Draft {
   };
   if (e.days && e.days > 1) d.days = e.days;
   if (e.advance) d.advance = true;
+  if (e.theka) d.theka = e.theka;
+  if (e.thekaDone) d.thekaDone = true;
   if (e.half) d.half = true;
   if (e.overtime !== undefined) d.overtime = e.overtime;
   if (e.hours !== undefined) d.hours = e.hours;
@@ -726,6 +772,11 @@ export function entryToDraft(state: DialogState, e: Entry): Draft {
   if (e.dueDate) d.dueDate = e.dueDate;
   if (kind === 'agreement') {
     if (e.rate !== undefined && !missing.includes('agreed')) d.agreed = e.rate;
+    if (e.lump !== undefined) {
+      d.lump = true;
+      d.agreed = e.lump;
+      if (e.paid) d.paid = e.paid;
+    }
     if (e.plannedDays) d.days = e.plannedDays;
   }
   if (saved) {
@@ -757,13 +808,18 @@ function entryLine(state: DialogState, group: Entry[]): { key: ReplyKey; vars: R
     case 'incident': return { key: 'lineIncident', vars: { date, contractor } };
     case 'nowork': return { key: 'lineNoWork', vars: { date } };
     case 'photo': return { key: 'linePhoto', vars: { date } };
-    case 'agreement': return { key: 'lineAgreement', vars: { date, contractor, rate: formatNum(first.rate ?? 0) } };
+    case 'agreement':
+      if (first.lump) return { key: 'lineTheka', vars: { contractor, total: formatINR(first.lump) } };
+      return { key: 'lineAgreement', vars: { date, contractor, rate: formatNum(first.rate ?? 0) } };
     case 'goal': return { key: 'lineGoal', vars: { amount: formatNum(first.amount ?? 0) } };
     case 'saving': return { key: first.withdraw ? 'lineWithdraw' : 'lineSaving', vars: { date, amount: formatNum(first.amount ?? 0) } };
     case 'complaint':
       if (first.stage === 'hearing') return { key: 'lineHearing', vars: { contractor, due: dueVar(state, first.dueDate ?? first.date) } };
       return { key: first.stage === 'closed' ? 'lineComplaintClosed' : 'lineComplaintFiled', vars: { date, contractor } };
-    default: return { key: 'lineWork', vars: { date, contractor, agreed: sum('agreed'), paid: sum('paid') } };
+    default:
+      if (first.thekaDone) return { key: 'lineThekaDone', vars: { date, contractor, agreed: formatINR(first.agreed) } };
+      if (first.theka) return { key: 'lineThekaDay', vars: { date, contractor, paid: sum('paid') } };
+      return { key: 'lineWork', vars: { date, contractor, agreed: sum('agreed'), paid: sum('paid') } };
   }
 }
 
@@ -999,12 +1055,12 @@ export const GUIDED_UNTIL = 3;
 export const EXAMPLE_UNTIL = 10;
 
 function workCount(s: DialogState): number {
-  return activeEntries(s.entries).filter((e) => e.kind === 'work').length;
+  return activeEntries(s.entries).filter(isWorkDay).length;
 }
 
 function lastWork(s: DialogState): Entry | undefined {
   return activeEntries(s.entries)
-    .filter((e) => e.kind === 'work')
+    .filter(isWorkDay)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
 }
 
@@ -1024,7 +1080,7 @@ function guided(state: DialogState, pre: Effect[]): Step {
 
 /** The last day of work (in the last 3 days, none yet today), offered again as today's. */
 export function repeatCandidate(s: DialogState): Draft | undefined {
-  const work = activeEntries(s.entries).filter((e) => e.kind === 'work');
+  const work = activeEntries(s.entries).filter(isWorkDay);
   if (work.some((e) => e.date === s.today)) return undefined;
   const last = lastWork({ ...s, entries: work.filter((e) => e.date < s.today && e.date >= addDays(s.today, -3)) });
   const c = last ? byId(s, last.contractorId) : undefined;
@@ -1034,7 +1090,8 @@ export function repeatCandidate(s: DialogState): Draft | undefined {
     contractor: c.name, contractorId: c.id, contractorDeva: devaName(c.name, c.aliases), contractorStatus: 'resolved',
   };
   if (last.site) d.site = last.site;
-  const rate = dayRateOf(s, last);
+  // On a running theka there is no day wage to offer.
+  const rate = openTheka(s.entries, c.id, s.today) ? undefined : dayRateOf(s, last);
   if (rate !== undefined) d.agreed = rate;
   return d;
 }
@@ -1436,7 +1493,12 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
     case 'DEDUCTION':
     case 'INCIDENT':
     case 'AGREEMENT':
+    case 'THEKA_START':
       return advance({ ...s, draft: draftFromParse(s, p, text) });
+    case 'THEKA_DONE':
+      return thekaFinished(s, p, text);
+    case 'THEKA_STATUS':
+      return thekaStatus(s, p);
     case 'NO_WORK':
       return noWork(s, p, text, now);
     case 'ASK_BALANCE':
@@ -1520,7 +1582,7 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       const asked = resolveAsked(s, p);
       if (asked === 'unknown') return reply(s, [unknownContractor(s, p)]);
       if (asked) {
-        const days = new Set(activeEntries(s.entries).filter((e) => e.kind === 'work' && e.contractorId === asked.id).map((e) => e.date)).size;
+        const days = new Set(activeEntries(s.entries).filter((e) => isWorkDay(e) && e.contractorId === asked.id).map((e) => e.date)).size;
         return reply(s, [say(s, 'contractorDays', { contractor: savedContractorVar(asked), days })]);
       }
       const wd = workDays(s.entries, s.contractors, s.today);
@@ -1559,11 +1621,45 @@ function balanceReply(state: DialogState, p: ParseResult): Effect[] {
   if (asked) {
     const b = balanceFor(state.entries, asked.id);
     const contractor = savedContractorVar(asked);
+    const job = openTheka(state.entries, asked.id);
+    if (job && b.balance <= 0) return [thekaLine(state, job)];
     if (b.balance < 0) return [say(state, 'balanceAdvance', { contractor, total: formatINR(-b.balance) })];
     if (b.balance === 0) return [say(state, 'balanceOneZero', { contractor })];
     return [say(state, 'balanceOne', { contractor, total: formatINR(b.balance), days: countWord(b.days, replyLang(state.lang)) })];
   }
   return allBalances(state);
+}
+
+/** "Ramesh ka theka 20,000 ka hai: 5,000 mil chuke, 15,000 kaam poora hone par." */
+function thekaLine(state: DialogState, job: Entry): Effect {
+  const t = thekaProgress(state.entries, job);
+  return say(state, 'thekaSoFar', {
+    contractor: entryContractorVar(state, job), total: formatINR(t.total), got: formatINR(t.got), left: formatINR(Math.max(0, t.left)), days: countWord(t.days, replyLang(state.lang)),
+  });
+}
+
+/** The theka meant: the named contractor's, or the only one running. */
+function thekaMeant(s: DialogState, p: ParseResult): Entry | undefined {
+  if (p.fields.contractor) return p.match?.status === 'auto' ? openTheka(s.entries, p.match.id) : undefined;
+  return openThekas(s.entries).at(-1);
+}
+
+function thekaStatus(s: DialogState, p: ParseResult): Step {
+  const job = thekaMeant(s, p);
+  return reply(s, [job ? thekaLine(s, job) : say(s, 'thekaNone')]);
+}
+
+/** "Theka poora ho gaya": the total becomes owed, once the worker says haan to it. */
+function thekaFinished(s: DialogState, p: ParseResult, text: string): Step {
+  const job = thekaMeant(s, p);
+  const c = job ? byId(s, job.contractorId) : undefined;
+  if (!job || !c) return reply(s, [say(s, 'thekaNone')]);
+  const d: Draft = {
+    kind: 'work', date: p.fields.date ?? s.today, transcript: text, contractor: c.name, contractorId: c.id, contractorStatus: 'resolved',
+    contractorDeva: devaName(c.name, c.aliases), agreed: job.lump ?? 0, paid: 0, theka: job.id, thekaDone: true,
+  };
+  if (job.site) d.site = job.site;
+  return advance({ ...s, draft: d });
 }
 
 function allBalances(state: DialogState): Effect[] {
@@ -1611,7 +1707,7 @@ function summaryReply(state: DialogState, p: ParseResult): Effect[] {
 /** "Kal kahan kaam kiya tha?": the day asked about, or the last day worked. */
 function whereReply(state: DialogState, p: ParseResult): Effect[] {
   const active = activeEntries(state.entries);
-  const work = active.filter((e) => e.kind === 'work');
+  const work = active.filter(isWorkDay);
   const date = (p.fields.dateSaid ? p.fields.date : undefined) ?? [...work].sort(newestFirst)[0]?.date ?? state.today;
   const vars: ReplyVars = { date: dateVar(state, date) };
   const that = work.filter((e) => e.date === date);
@@ -2007,7 +2103,7 @@ function addWitness(state: DialogState, p: ParseResult): Step {
   if (!name) return failure(state, 'unknown');
   const day = p.fields.dateSaid ? p.fields.date : undefined;
   const target = activeEntries(state.entries)
-    .filter((e) => e.kind === 'work' && (!day || e.date === day))
+    .filter((e) => isWorkDay(e) && (!day || e.date === day))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || newestFirst(a, b))[0];
   if (!target) return reply(state, [say(state, 'witnessNoEntry')]);
   const effect: Effect = { type: 'requestWitness', entryId: target.id, name, date: target.date };
@@ -2146,6 +2242,7 @@ function confirmFix(state: DialogState, p: ParseResult, text: string, now: strin
   if (fix.field === 'agreed') {
     delete fixed.overtime;
     delete fixed.hours;
+    if (!fixed.thekaDone) delete fixed.theka;
     delete fixed.pieceQty;
     delete fixed.pieceUnit;
     delete fixed.pieceRate;
@@ -2219,7 +2316,7 @@ const GUIDED_ANSWERS: Intent[] = ['LOG_WORK', 'UNKNOWN', 'GIVE_NAME', 'CORRECTIO
 
 /** Questions that can be asked in the middle of an entry; the entry carries on afterwards. */
 const SIDE_QUESTIONS: Intent[] = [
-  'HELPLINE', 'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
+  'HELPLINE', 'THEKA_STATUS', 'ASK_BALANCE', 'MAKE_RECORD', 'SUMMARY', 'COMPLAINT', 'WORKDAYS', 'ASK_WHERE', 'ASK_LAST_PAYMENT', 'READ_ENTRIES', 'HELP', 'ASK_MIN_WAGE', 'SCHEMES',
 ];
 
 function slotAnswer(state: DialogState, p: ParseResult, text: string, now: string): Step {
@@ -2405,6 +2502,10 @@ function save(state: DialogState, d: Draft, now: string): Step {
     if (isLast && hours !== undefined) e.hours = hours;
     return e;
   });
+  // "…ka theka, 5000 advance mila": the money already received is its own (advance) payment.
+  if (d.lump && d.paid) {
+    saved.push({ id: `e_${stamp(now)}_p`, workerId: state.worker?.id ?? '', contractorId: cid, kind: 'payment', date: d.date, agreed: 0, paid: d.paid, transcript: d.transcript, confirmed: true, createdAt: now, advance: true });
+  }
   const entries = [...state.entries, ...saved];
   saved.forEach((entry, i) => effects.push(i === 0 && created ? { type: 'saveEntry', entry, contractor: created } : { type: 'saveEntry', entry }));
   if (d.id) effects.push({ type: 'deleteDraft', id: d.id });
@@ -2416,10 +2517,11 @@ function save(state: DialogState, d: Draft, now: string): Step {
   if (d.kind === 'work' || d.kind === 'payment') {
     const total = balanceFor(entries, cid).balance;
     if (total > 0) effects.push(say(next, 'saved', { contractor, total: formatINR(total) }));
+    else if (openTheka(entries, cid)) effects.push(thekaLine({ ...next }, openTheka(entries, cid) as Entry));
     else if (total < 0) effects.push(say(next, 'advanceOutstanding', { contractor, total: formatINR(-total) }));
     else effects.push(say(next, 'savedAllPaid', { contractor }));
   } else {
-    effects.push(say(next, NOTE_SAVED[d.kind]));
+    effects.push(say(next, d.lump ? 'thekaSaved' : NOTE_SAVED[d.kind]));
   }
   // Once per call: a full day paid below the legal minimum.
   const min = state.minWage;

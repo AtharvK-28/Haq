@@ -37,9 +37,9 @@ const TRY: Record<Lang, Array<{ say: string; show: string }>> = {
 };
 
 const T = {
-  hi: { today: 'आज', notYet: 'आज अभी कुछ नहीं लिखा', notYetSub: 'माइक दबाकर आज का काम बोलिए', agreed: 'तय', got: 'मिले', noWork: 'काम नहीं मिला', more: (n: number) => `+${n} और`, another: 'दूसरा', hello: (n: string) => `नमस्ते ${n} जी`, owed: 'आपका कुल बाकी', none: 'अभी कुछ बाकी नहीं', days: (d: number) => `${d} दिन`, lateTitle: 'देर से बाकी', tryShort: 'बोलकर देखिए:', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', shared: 'इस फ़ोन पर', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।', welcome: 'स्वागत है', all: 'पूरी डायरी' },
-  mr: { today: 'आज', notYet: 'आज अजून काही नोंदवलं नाही', notYetSub: 'माइक दाबून आजचं काम सांगा', agreed: 'ठरले', got: 'मिळाले', noWork: 'काम मिळालं नाही', more: (n: number) => `+${n} अजून`, another: 'दुसरं', hello: (n: string) => `नमस्कार ${n} जी`, owed: 'तुमचं एकूण बाकी', none: 'आत्ता काही बाकी नाही', days: (d: number) => `${d} दिवस`, lateTitle: 'उशिराचं बाकी', tryShort: 'बोलून पाहा:', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', shared: 'या फोनवर', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।', welcome: 'स्वागत आहे', all: 'पूर्ण डायरी' },
-  en: { today: 'Today', notYet: 'Nothing logged yet today', notYetSub: 'Press the mic and say today’s work', agreed: 'agreed', got: 'received', noWork: 'no work', more: (n: number) => `+${n} more`, another: 'Another', hello: (n: string) => `Hello, ${n}`, owed: 'Owed to you', none: 'Nothing pending right now', days: (d: number) => `${d} days`, lateTitle: 'Overdue', tryShort: 'Try:', locked: 'This diary has a PIN. Start the call and say it.', shared: 'On this phone', fresh: 'New number. Start the call and you’ll be asked your name.', welcome: 'Welcome', all: 'Full diary' },
+  hi: { theka: 'ठेके का काम', today: 'आज', notYet: 'आज अभी कुछ नहीं लिखा', notYetSub: 'माइक दबाकर आज का काम बोलिए', agreed: 'तय', got: 'मिले', noWork: 'काम नहीं मिला', more: (n: number) => `+${n} और`, another: 'दूसरा', hello: (n: string) => `नमस्ते ${n} जी`, owed: 'आपका कुल बाकी', none: 'अभी कुछ बाकी नहीं', days: (d: number) => `${d} दिन`, lateTitle: 'देर से बाकी', tryShort: 'बोलकर देखिए:', locked: 'डायरी पर पिन है। कॉल करके पिन बोलिए।', shared: 'इस फ़ोन पर', fresh: 'नया नंबर। कॉल करें, आपका नाम पूछा जाएगा।', welcome: 'स्वागत है', all: 'पूरी डायरी' },
+  mr: { theka: 'ठेक्याचं काम', today: 'आज', notYet: 'आज अजून काही नोंदवलं नाही', notYetSub: 'माइक दाबून आजचं काम सांगा', agreed: 'ठरले', got: 'मिळाले', noWork: 'काम मिळालं नाही', more: (n: number) => `+${n} अजून`, another: 'दुसरं', hello: (n: string) => `नमस्कार ${n} जी`, owed: 'तुमचं एकूण बाकी', none: 'आत्ता काही बाकी नाही', days: (d: number) => `${d} दिवस`, lateTitle: 'उशिराचं बाकी', tryShort: 'बोलून पाहा:', locked: 'डायरीला पिन आहे। कॉल करून पिन सांगा।', shared: 'या फोनवर', fresh: 'नवीन नंबर। कॉल करा, तुमचं नाव विचारलं जाईल।', welcome: 'स्वागत आहे', all: 'पूर्ण डायरी' },
+  en: { theka: 'contract work', today: 'Today', notYet: 'Nothing logged yet today', notYetSub: 'Press the mic and say today’s work', agreed: 'agreed', got: 'received', noWork: 'no work', more: (n: number) => `+${n} more`, another: 'Another', hello: (n: string) => `Hello, ${n}`, owed: 'Owed to you', none: 'Nothing pending right now', days: (d: number) => `${d} days`, lateTitle: 'Overdue', tryShort: 'Try:', locked: 'This diary has a PIN. Start the call and say it.', shared: 'On this phone', fresh: 'New number. Start the call and you’ll be asked your name.', welcome: 'Welcome', all: 'Full diary' },
 } as const;
 
 function dateLabel(lang: Lang): string {
@@ -66,7 +66,7 @@ export function Welcome({ session, phone, lang, onSwitch }: { session: SessionDa
     ? ''
     : first.kind === 'nowork'
       ? t.noWork
-      : `${firstWho ? whoName(firstWho, lang) : ''} · ${first.kind === 'work' ? `${formatINR(first.agreed)} ${t.agreed}, ` : ''}${formatINR(first.paid)} ${t.got}`;
+      : `${firstWho ? whoName(firstWho, lang) : ''} · ${first.theka && !first.thekaDone ? `${t.theka}, ` : first.kind === 'work' ? `${formatINR(first.agreed)} ${t.agreed}, ` : ''}${formatINR(first.paid)} ${t.got}`;
 
   if (!session) {
     return (

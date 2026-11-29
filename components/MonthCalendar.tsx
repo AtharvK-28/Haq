@@ -47,6 +47,7 @@ const WEEK: Record<Lang, string[]> = {
 const CELL: Record<CalDay['state'], string> = {
   paid: 'bg-success text-on-primary',
   unpaid: 'bg-surface text-danger ring-2 ring-inset ring-danger',
+  theka: 'bg-info-soft text-info',
   nowork: 'bg-surface-2 text-muted line-through',
   none: 'text-muted hover:bg-surface-2',
 };
@@ -54,6 +55,7 @@ const CELL: Record<CalDay['state'], string> = {
 function stateWord(d: CalDay, lang: Lang, inr: (n: number) => string): string {
   if (d.state === 'paid') return t(lang, 'काम, पैसा मिला', 'काम, पैसे मिळाले', 'worked, paid');
   if (d.state === 'unpaid') return t(lang, `काम, ${inr(d.owed)} बाकी`, `काम, ${inr(d.owed)} बाकी`, `worked, ${inr(d.owed)} unpaid`);
+  if (d.state === 'theka') return t(lang, 'ठेके का काम', 'ठेक्याचं काम', 'contract work');
   if (d.state === 'nowork') return t(lang, 'काम नहीं मिला', 'काम मिळालं नाही', 'no work');
   return t(lang, 'कुछ दर्ज नहीं', 'काही नोंद नाही', 'nothing recorded');
 }
@@ -159,6 +161,12 @@ export function MonthCalendar({ months, lines, today, lang }: { months: CalMonth
               <span className="h-3.5 w-3.5 rounded ring-2 ring-inset ring-danger" aria-hidden />
               {t(lang, 'बाकी', 'बाकी', 'unpaid')}
             </li>
+            {mo.days.some((d) => d.state === 'theka') && (
+              <li className="flex items-center gap-1.5">
+                <span className="h-3.5 w-3.5 rounded bg-info-soft ring-1 ring-inset ring-info" aria-hidden />
+                {t(lang, 'ठेका', 'ठेका', 'contract')}
+              </li>
+            )}
             <li className="flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded bg-surface-2" aria-hidden />
               {t(lang, 'काम नहीं', 'काम नाही', 'no work')}

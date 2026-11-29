@@ -4,7 +4,7 @@
 // union count, and the worker only ever sees a number, never who.
 
 import type { Contractor, DB, Entry } from './types';
-import { activeEntries } from './money';
+import { activeEntries, isWorkDay } from './money';
 import { nameKey, nameSimilarity } from './parser/fuzzy';
 
 const SAME_NAME = 0.85;
@@ -26,7 +26,7 @@ function dayIndex(db: DB): Map<string, Day[]> {
   const contractors = new Map(db.contractors.map((c) => [c.id, c]));
   const byDate = new Map<string, Day[]>();
   for (const e of activeEntries(db.entries)) {
-    if (e.kind !== 'work' || !sharing.has(e.workerId)) continue;
+    if (!isWorkDay(e) || !sharing.has(e.workerId)) continue;
     const c = contractors.get(e.contractorId);
     if (!c) continue;
     const list = byDate.get(e.date) ?? [];
@@ -48,7 +48,7 @@ export function corroboration(db: DB, workerId: string): Map<string, number> {
   const contractors = new Map(db.contractors.map((c) => [c.id, c]));
   const out = new Map<string, number>();
   for (const e of activeEntries(db.entries)) {
-    if (e.workerId !== workerId || e.kind !== 'work') continue;
+    if (e.workerId !== workerId || !isWorkDay(e)) continue;
     const boss = contractors.get(e.contractorId);
     if (!boss) continue;
     const site = siteKey(e.site ?? boss.defaultSite);
