@@ -59,7 +59,7 @@ Every feature, with the words to say: [Demo script](#demo-script-prd-4) and the 
 
 ## How it is built
 
-Next.js 14 and TypeScript (strict). `lib/parser` turns speech into facts; `lib/dialog` decides what to say; both are pure functions with no browser or server in them, which is why the same conversation runs in the app, on Telegram and on a phone line. **580 tests** (`npm test`). See [Architecture](#architecture), including what happens if each dependency fails.
+Next.js 14 and TypeScript (strict). `lib/parser` turns speech into facts; `lib/dialog` decides what to say; both are pure functions with no browser or server in them, which is why the same conversation runs in the app, on Telegram and on a phone line. **581 tests** (`npm test`). See [Architecture](#architecture), including what happens if each dependency fails.
 
 ## What is not proven yet
 

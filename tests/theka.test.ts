@@ -266,3 +266,17 @@ describe('the server', () => {
     expect(checkEntry(e({ thekaDone: true }))).toMatch(/theka/);
   });
 });
+
+describe('said in the middle of another entry', () => {
+  it('is a theka of its own, not that day’s wage or measure', () => {
+    const c = new Call();
+    c.say('Ramesh ke yahan 200 square foot tile lagaya, 15 rupaye foot');
+    c.say('Suresh ke saath pura kaam 20000 ka theka, 5000 advance mila');
+    expect(c.state.draft).toMatchObject({ kind: 'agreement', lump: true, agreed: 20000, paid: 5000, contractorId: 'c_suresh' });
+    expect(c.state.draft?.pieceQty).toBeUndefined();
+    c.say('haan');
+    const [job] = c.saves();
+    expect(job).toMatchObject({ kind: 'agreement', lump: 20000, contractorId: 'c_suresh' });
+    expect(c.saves().filter((e) => e.kind === 'work')).toEqual([]);
+  });
+});

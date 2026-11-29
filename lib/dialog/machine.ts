@@ -409,6 +409,11 @@ function fillDefaultSite(state: DialogState, d: Draft): Draft {
 function mergeFields(state: DialogState, d: Draft, p: ParseResult): Draft {
   let next: Draft = { ...d, sanityOk: false };
   const f = p.fields;
+  if (p.intent === 'THEKA_START' && d.kind !== 'agreement') {
+    // A whole-job price said in the middle of a day: a theka of its own, not that day's wage or measure.
+    next = { kind: 'agreement', date: state.today, transcript: d.transcript, id: d.id };
+    next = { ...next, contractor: d.contractor, contractorDeva: d.contractorDeva, contractorId: d.contractorId, candidateId: d.candidateId, contractorStatus: d.contractorStatus };
+  }
   if (f.contractor) next = setContractor(state, next, f.contractor, p.match, p.deva?.contractor);
   if (f.site) {
     next.site = f.site;
