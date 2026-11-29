@@ -4,7 +4,6 @@ import { pageContext, t3, verifyUrlFor } from '@/lib/store/page';
 import { chainOf, workerByPhone } from '@/lib/store/queries';
 import { verifyChain } from '@/lib/chain';
 import { formatINR } from '@/lib/money';
-import { minWageFromEnv } from '@/lib/minwage';
 import { wallBricks, yearReview } from '@/lib/year';
 import { todayIST } from '@/lib/today';
 import { EmptyState, LockedState, PageBody } from '@/components/Page';
@@ -41,7 +40,7 @@ export default async function YearPage({ searchParams }: { searchParams: { phone
   const { db, session: s, lang, phone } = await pageContext(searchParams);
   if (s.locked) return <PageBody><LockedState name={s.worker?.name} /></PageBody>;
   const today = todayIST();
-  const y = yearReview(s.entries, s.contractors, today, minWageFromEnv(process.env).daily);
+  const y = yearReview(s.entries, s.contractors, today, s.minWage);
   if (!s.worker || !y.days) {
     return (
       <PageBody>

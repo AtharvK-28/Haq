@@ -12,7 +12,7 @@ import { activeEntries, balanceFor, daysBetween, formatINR, unpaidSince, voidedI
 import { corroboration } from '@/lib/corroborate';
 import { witnessesFor } from '@/lib/witness';
 import { firstInclusion } from '@/lib/anchor';
-import { minWageFromEnv, wageGap } from '@/lib/minwage';
+import { minWageFor, wageGap } from '@/lib/minwage';
 import { isMoney, kindLabel, noteDetail } from '@/lib/entryLabel';
 import { geoText } from '@/lib/geo';
 import { todayIST } from '@/lib/today';
@@ -66,7 +66,7 @@ export default async function ClaimPage({ searchParams }: { searchParams: { phon
   const live = activeEntries(chain).filter((e) => e.contractorId === contractor.id);
   const b = balanceFor(chain, contractor.id);
   const since = unpaidSince(chain, contractor.id);
-  const min = minWageFromEnv(process.env);
+  const min = minWageFor(process.env, raw.skill);
   const firstDay = live.find((e) => e.kind === 'work')?.date ?? today;
   const gap = wageGap(chain, min.daily, firstDay, today, contractor.id);
   const corr = corroboration(db, raw.id);

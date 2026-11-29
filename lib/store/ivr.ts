@@ -12,7 +12,7 @@ import { initialState, reduce, expectationFor, isPinMode, SILENCE_END_S, SILENCE
 import { mutateDB, readDB } from './db';
 import { normalizePhone, sessionFor, workerByPhone } from './queries';
 import { checkPin, forgetWorker, issueToken, pinHash } from './auth';
-import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry, addHousehold, markPeshgi, setBuilder } from './actions';
+import { answerCrew, answerWitness, escalate, pledge, requestCrew, requestWitness, saveEntry, addHousehold, markPeshgi, setBuilder, setSkill, markSkillAsked } from './actions';
 import { contractorReport, rateReport } from '../insights';
 import { spokenText } from '../speech/ttsText';
 import { todayIST } from '../today';
@@ -184,6 +184,15 @@ export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
         more({ type: 'CREW_RESULT', found: r.found, missing: r.missing });
         break;
       }
+      case 'setSkill':
+      case 'skillAsked':
+        await mutateDB((db) => {
+          const w = workerByPhone(db, call.phone);
+          if (!w) return;
+          if (e.type === 'setSkill') setSkill(db, w, e.skill);
+          else markSkillAsked(db, w, e.date);
+        });
+        break;
       case 'setBuilder':
         await mutateDB((db) => {
           const w = workerByPhone(db, call.phone);
@@ -223,7 +232,7 @@ export async function run(call: IvrCall, first: Effect[]): Promise<Out> {
         queue.push(
           ...step(call, {
             type: 'START', phone: key, today, lang: s.worker?.lang ?? call.state.lang, worker: s.worker, locked: s.locked,
-            contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays, household: s.household,
+            contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, minWages: s.minWages, paydays: s.paydays, household: s.household,
           }),
         );
         break;
@@ -272,7 +281,7 @@ export async function startCall(phone: string): Promise<{ call: IvrCall; out: Ou
   const call: IvrCall = { state: initialState(), phone, silences: 0, updated: Date.now() };
   const effects = step(call, {
     type: 'START', phone, today: todayIST(), lang: s.worker?.lang, worker: s.worker, locked: s.locked,
-    contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays, household: s.household,
+    contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, minWages: s.minWages, paydays: s.paydays, household: s.household,
   });
   return { call, out: await run(call, effects) };
 }

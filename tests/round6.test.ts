@@ -141,7 +141,7 @@ describe('a call that starts with questions', () => {
     expect(said(call.log).at(-1)).toBe('Raju keh rahe hain ki parson aap Borivali site par Ramesh thekedaar ke yahan unke saath the. Sahi hai?');
     const effects = call.run('haan');
     expect(effects).toContainEqual({ type: 'answerWitness', id: 'wr_seed_2', yes: true });
-    expect(said(effects)).toEqual(['Shukriya. Raju ka woh din aur pakka ho gaya.']);
+    expect(said(effects)).toEqual(['Shukriya. Raju ka woh din aur pakka ho gaya.', 'Ek baat bataiye: aap mistri hain ya helper? Sarkari nyuntam rate isi se tay hota hai.']); // then her skill, asked once
   });
 });
 

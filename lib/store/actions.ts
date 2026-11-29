@@ -46,6 +46,17 @@ export function checkEntry(entry: Entry | undefined): string | undefined {
 
 export type Saved = Entry & { corroborations?: number };
 
+/** The worker's skill level (the minimum wage depends on it), or that the question was asked today. */
+export function setSkill(db: DB, w: Worker, skill: unknown): boolean {
+  if (skill !== 'unskilled' && skill !== 'semiskilled' && skill !== 'skilled') return false;
+  w.skill = skill;
+  return true;
+}
+export function markSkillAsked(db: DB, w: Worker, today: string): boolean {
+  w.skillAsked = today;
+  return true;
+}
+
 /** The builder whose site a contractor works on, as the worker confirmed it. Plain words only. */
 export function setBuilder(db: DB, w: Worker, contractorId: string, builder: string, builderDeva?: string): boolean {
   const c = db.contractors.find((x) => x.id === contractorId && x.workerId === w.id);

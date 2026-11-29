@@ -375,6 +375,10 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       case 'peshgiAsked':
         await api('/api/escalate', { method: 'POST', body: JSON.stringify({ phone: s.phone, contractorId: e.contractorId, kind: 'peshgi' }) }).catch(() => undefined);
         return;
+      case 'setSkill':
+      case 'skillAsked':
+        await api('/api/skill', { method: 'POST', body: JSON.stringify(e.type === 'setSkill' ? { phone: s.phone, skill: e.skill } : { phone: s.phone, asked: true }) }).catch(() => undefined);
+        return;
       case 'setBuilder':
         await api('/api/contractor', { method: 'POST', body: JSON.stringify({ phone: s.phone, contractorId: e.contractorId, builder: e.builder, builderDeva: e.builderDeva }) }).catch(() => undefined);
         return;
@@ -525,7 +529,7 @@ export function useCall(phone: string, lang: Lang, onLang?: (lang: Lang) => void
       warmPlace();
       dispatch({
         type: 'START', phone, today: callToday(phone, todayLocal()), lang: langRef.current, locked: s.locked,
-        worker: s.worker, contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, paydays: s.paydays,
+        worker: s.worker, contractors: s.contractors, entries: s.entries, drafts: s.drafts, asks: s.asks, minWage: s.minWage, minWages: s.minWages, paydays: s.paydays,
         household: s.household,
       });
     } catch {

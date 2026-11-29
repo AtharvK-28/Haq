@@ -8,7 +8,7 @@ import { balances } from '../money';
 import { isUnlocked, publicWorker } from './auth';
 import { witnessAsks } from '../witness';
 import { collectiveAsks } from '../union';
-import { minWageFromEnv } from '../minwage';
+import { minWageFor, minWagesFromEnv, type MinWages } from '../minwage';
 import { todayIST } from '../today';
 
 export { normalizePhone, basePhone, displayPhone, MAX_HOUSEHOLD } from '../phone';
@@ -40,8 +40,10 @@ export interface SessionData {
   union: Union | null;
   /** Questions for the start of the call: co-workers asking for a witness, "sab milke". */
   asks: CallAsk[];
-  /** The legal minimum day wage configured on this server. */
+  /** The legal minimum day wage for this worker's skill (helper when not known). */
   minWage: number;
+  /** All three, so the call can switch when the worker says their skill. */
+  minWages: MinWages;
   /** Contractor id → usual payday, learned from this worker's and consenting co-workers' payments. */
   paydays: Record<string, Payday>;
   /** Everyone on this phone (names only, sent even when locked so another person can switch). */
@@ -53,11 +55,12 @@ const EMPTY = { contractors: [], entries: [], drafts: [], balances: { total: 0, 
 /** Everything the app needs for one phone number, respecting the PIN lock. */
 export function sessionFor(db: DB, phone: string, unlockToken?: string): SessionData {
   const raw = workerByPhone(db, phone);
-  const minWage = minWageFromEnv(process.env).daily;
+  const minWages = minWagesFromEnv(process.env);
+  const minWage = minWageFor(process.env, raw?.skill).daily;
   const household = householdOf(db, phone);
-  if (!raw) return { worker: null, locked: false, ...EMPTY, minWage, household };
+  if (!raw) return { worker: null, locked: false, ...EMPTY, minWage, minWages, household };
   const worker = publicWorker(raw);
-  if (!isUnlocked(raw, unlockToken)) return { worker, locked: true, ...EMPTY, minWage, household };
+  if (!isUnlocked(raw, unlockToken)) return { worker, locked: true, ...EMPTY, minWage, minWages, household };
   const contractors = db.contractors.filter((c) => c.workerId === raw.id);
   const entries = db.entries
     .filter((e) => e.workerId === raw.id)
@@ -65,7 +68,7 @@ export function sessionFor(db: DB, phone: string, unlockToken?: string): Session
   const drafts = db.drafts.filter((d) => d.workerId === raw.id);
   const union = db.unions?.find((u) => u.id === raw.unionId) ?? null;
   const asks = [...crewAsks(db, raw.id), ...witnessAsks(db, raw.id), ...collectiveAsks(db, raw, todayIST())];
-  return { worker, locked: false, contractors, entries, drafts, balances: balances(entries, contractors), union, asks, minWage, paydays: paydaysFor(db, raw), household };
+  return { worker, locked: false, contractors, entries, drafts, balances: balances(entries, contractors), union, asks, minWage, minWages, paydays: paydaysFor(db, raw), household };
 }
 
 /** The worker for a request, only if this browser has unlocked them (PIN). */

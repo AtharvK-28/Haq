@@ -26,7 +26,9 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
   if (tokens.length === 0) return { intent: 'UNKNOWN', confidence: 0, fields: {}, missing: [], amounts };
 
   // "Main Sunita bol rahi hoon": a whole-sentence introduction (a name when signing up).
-  const intro = selfIntro(text);
+  // "Main mistri hoon" / "main semi skilled hoon" is a trade, not a name.
+  const trade = hasKw(tokens, 'SKILLED') || hasKw(tokens, 'SEMISKILLED') || hasKw(tokens, 'UNSKILLED');
+  const intro = trade ? undefined : selfIntro(text);
   if (intro) {
     const deva = intro.deva ? { deva: { name: intro.deva } } : {};
     if (ctx.onboarding) return { intent: 'GIVE_NAME', confidence: 0.9, fields: { name: intro.name }, ...deva, missing: [], amounts };
@@ -165,6 +167,7 @@ export function parse(text: string, ctx: ParseContext): ParseResult {
     else if (any(['police', 'पुलिस', 'पोलीस', 'thana', 'थाना', 'thane', 'ठाणे', 'chowki', 'चौकी'])) fields.office = 'police';
     else if (any(['helpline', 'हेल्पलाइन', '1800'])) fields.office = 'helpline';
   }
+  if (intent === 'SET_SKILL') fields.skill = hasKw(tokens, 'SEMISKILLED') ? 'semiskilled' : hasKw(tokens, 'SKILLED') ? 'skilled' : 'unskilled';
   // "Ramesh ki site Lodha builder ki hai": the builder, and the saved contractor if one is named.
   if (intent === 'SET_BUILDER') {
     const b = extractBuilder(tokens, ctx.contractors);

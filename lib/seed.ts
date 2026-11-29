@@ -28,7 +28,8 @@ function rajuRecent(today: string): Entry[] {
   ];
 }
 
-const RAJU: Worker = { id: DEMO_WORKER_ID, phone: DEMO_PHONE, name: 'Raju', nameDeva: 'राजू', lang: 'hi', createdAt: '' };
+// A helper (unskilled): his days are compared with that minimum, and the call doesn't ask.
+const RAJU: Worker = { id: DEMO_WORKER_ID, phone: DEMO_PHONE, name: 'Raju', nameDeva: 'राजू', lang: 'hi', createdAt: '', skill: 'unskilled' };
 const RAJU_CONTRACTORS: Contractor[] = [
   { id: 'c_ramesh', workerId: DEMO_WORKER_ID, name: 'Ramesh', aliases: ['रमेश', 'rameshji', 'ramesh bhai'], defaultSite: 'Borivali' },
   { id: 'c_suresh', workerId: DEMO_WORKER_ID, name: 'Suresh', aliases: ['सुरेश', 'sureshji'], defaultSite: 'Andheri' },

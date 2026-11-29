@@ -1,7 +1,7 @@
 // Conversation state machine (TRD §7). Pure reducer: (state, event) → {state, effects}.
 // No browser or Node APIs; ids and timestamps come from the events.
 
-import type { CallAsk, Contractor, Entry, Intent, ParseContext, ParseResult, Payday, Slot, Worker, Expectation, ParseFields, CorrectableField, Lang, Period, HouseholdMember } from '../types';
+import type { CallAsk, Contractor, Entry, Intent, ParseContext, ParseResult, Payday, Slot, Worker, Expectation, ParseFields, CorrectableField, Lang, Period, HouseholdMember, Skill } from '../types';
 import type { ContractorReport, RateReport } from '../insights';
 import { escalationDue } from '../escalation';
 import { paydaySoon } from '../payday';
@@ -110,10 +110,12 @@ export type PendingAsk =
   /** An advance that never shrinks, or cuts beyond it: asked, never declared. */
   | { kind: 'peshgi'; signal: PeshgiSignal }
   /** "Ramesh ki site Lodha builder ki hai": read back before it is kept. */
-  | { kind: 'builder'; contractorId: string; builder: string; builderDeva?: string };
+  | { kind: 'builder'; contractorId: string; builder: string; builderDeva?: string }
+  /** "Mistri hain ya helper?": once, until answered (the minimum wage depends on it). */
+  | { kind: 'skill' };
 
 /** Questions put at the start of a call (after these, the last day may be offered again). */
-const START_ASKS = new Set<PendingAsk['kind']>(['witness', 'crew', 'collective', 'escalate', 'peshgi']);
+const START_ASKS = new Set<PendingAsk['kind']>(['witness', 'crew', 'collective', 'escalate', 'peshgi', 'skill']);
 
 export interface DialogState {
   mode: Mode;
@@ -145,8 +147,10 @@ export interface DialogState {
   asks?: PendingAsk[];
   /** The gullak was mentioned after a payment in this call (once is enough). */
   goalNudged?: boolean;
-  /** The legal minimum day wage on this server (₹), if known. */
+  /** The legal minimum day wage on this server (₹), if known, for this worker's skill. */
   minWage?: number;
+  /** All three levels, so saying "main mistri hoon" switches at once. */
+  minWages?: Record<Skill, number>;
   /** Said once per call, after the first save below the minimum. */
   minWageWarned?: boolean;
   /** Contractor id → the weekday they usually pay (learned on the server). */
@@ -176,6 +180,7 @@ export type DialogEvent =
       /** Questions from the server: co-workers asking for a witness, collective complaints. */
       asks?: CallAsk[];
       minWage?: number;
+      minWages?: Record<Skill, number>;
       paydays?: Record<string, Payday>;
       household?: HouseholdMember[];
     }
@@ -236,6 +241,9 @@ export type Effect =
   | { type: 'createHousehold'; name: string; nameDeva?: string }
   /** The builder whose site it is, for a contractor (confirmed by "haan"). */
   | { type: 'setBuilder'; contractorId: string; builder: string; builderDeva?: string }
+  /** The worker's skill level; or (asked) that the question was put today. */
+  | { type: 'setSkill'; skill: Skill }
+  | { type: 'skillAsked'; date: string }
   | { type: 'endSession' };
 
 export interface Step {
@@ -858,6 +866,7 @@ function start(ev: Extract<DialogEvent, { type: 'START' }>): Step {
     contractors: ev.contractors,
     entries: ev.entries,
     minWage: ev.minWage,
+    ...(ev.minWages ? { minWages: ev.minWages } : {}),
     paydays: ev.paydays,
     ...(ev.household?.length ? { household: ev.household } : {}),
   };
@@ -888,8 +897,10 @@ function welcome(base: DialogState, draftEntries: Entry[], serverAsks: CallAsk[]
   // An advance that never shrinks: ask once a month, at the start of a call.
   const pg = peshgiDue(base.entries, worker.peshgiAsked, base.today);
   const peshgi: PendingAsk[] = pg && byId(base, pg.contractorId) ? [{ kind: 'peshgi', signal: pg }] : [];
+  // "Mistri hain ya helper?": asked last, once a month until answered, once a few days are saved.
+  const skillDue = !worker.skill && workCount(base) >= GUIDED_UNTIL && (!worker.skillAsked || worker.skillAsked <= addDays(base.today, -30));
   // The advance question comes first: it is about the worker's freedom, not only money.
-  const asks: PendingAsk[] = [...peshgi, ...(esc ? [{ kind: 'escalate' as const, ...esc }] : []), ...serverAsks];
+  const asks: PendingAsk[] = [...peshgi, ...(esc ? [{ kind: 'escalate' as const, ...esc }] : []), ...serverAsks, ...(skillDue ? [{ kind: 'skill' as const }] : [])];
   // Payday tomorrow or today, for a contractor who owes: the most useful reminder there is.
   const paydayNudges = base.contractors.flatMap((c) => {
     const p = base.paydays?.[c.id];
@@ -954,6 +965,20 @@ function helplineCase(s: DialogState, p: ParseResult): Step {
   if (!c || !facts || !s.worker) return reply(s, [say(s, 'caseNothing')]);
   const lines = caseLines(facts, { name: workerName(s.worker), contractor: savedContractorVar(c) }, replyLang(s.lang), s.today);
   return reply(s, [say(s, 'caseIntro'), ...lines.map((l) => say(s, l.key, l.vars)), say(s, 'caseNumber'), { type: 'openClaim', contractorId: c.id }]);
+}
+
+const SKILL_WORD: Record<Skill, Record<ReplyLang, Bilingual>> = {
+  unskilled: { hi: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, mr: { deva: 'हेल्पर (अकुशल)', roman: 'helper (akushal)' }, en: { deva: 'हेल्पर', roman: 'helper (unskilled)' } },
+  semiskilled: { hi: { deva: 'अर्ध-कुशल', roman: 'ardh-kushal' }, mr: { deva: 'अर्धकुशल', roman: 'ardhkushal' }, en: { deva: 'अर्ध-कुशल', roman: 'semi-skilled' } },
+  skilled: { hi: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, mr: { deva: 'मिस्त्री (कुशल)', roman: 'mistri (kushal)' }, en: { deva: 'मिस्त्री', roman: 'skilled worker' } },
+};
+
+/** "Main mistri hoon": kept for the worker, and the minimum compared from now on is that level's. */
+function setSkill(s: DialogState, skill: Skill): Step {
+  if (!s.worker) return failure(s, 'unknown');
+  const min = s.minWages?.[skill] ?? s.minWage ?? DEFAULT_MIN_WAGE.daily;
+  const next: DialogState = { ...s, worker: { ...s.worker, skill }, minWage: min, minWageWarned: false };
+  return reply(next, [{ type: 'setSkill', skill }, say(next, 'skillSaved', { skill: SKILL_WORD[skill][replyLang(s.lang)], min: formatINR(min) })]);
 }
 
 /** "Ramesh ki site Lodha builder ki hai": for the named contractor, or the one last worked for. */
@@ -1078,6 +1103,8 @@ function askEffect(state: DialogState, ask: PendingAsk): Effect {
     }
     case 'complaint':
       return say(state, 'confirmYesNo');
+    case 'skill':
+      return say(state, 'skillQ');
     case 'builder': {
       const c = byId(state, ask.contractorId);
       return say(state, 'builderQ', { contractor: c ? savedContractorVar(c) : nameVar(''), builder: nameVar(ask.builder, ask.builderDeva) });
@@ -1104,6 +1131,11 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
   const s: DialogState = { ...ok(state), mode: 'AWAIT_COMMAND', asks: undefined };
   if (!ask) return command(s, p, text, now);
   const yes = p.intent === 'CONFIRM_YES';
+  // "Mistri hain ya helper?" answered with the trade: kept, and the call carries on as after a yes/no.
+  if (ask.kind === 'skill' && p.intent === 'SET_SKILL') {
+    const kept = setSkill(s, p.fields.skill ?? 'unskilled');
+    return afterAsks(kept.state, kept.effects.filter((e) => e.type !== 'listen'), ask, rest);
+  }
   if (!yes && p.intent !== 'CONFIRM_NO') return command(s, p, text, now);
   const lang = replyLang(s.lang);
   let next = s;
@@ -1147,6 +1179,11 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
       else effects.push(say(s, 'reconcileKept'));
       break;
     }
+    case 'skill':
+      // "haan"/"nahi" to "mistri hain ya helper?" doesn't say which: ask again in a month.
+      effects.push({ type: 'skillAsked', date: s.today }, say(s, 'skillLater'));
+      if (s.worker) next = { ...s, worker: { ...s.worker, skillAsked: s.today } };
+      break;
     case 'builder': {
       if (!yes) {
         effects.push(say(s, 'builderNo'));
@@ -1167,11 +1204,15 @@ function askAnswer(state: DialogState, p: ParseResult, text: string, now: string
       break;
     }
   }
+  return afterAsks(next, effects, ask, rest);
+}
+
+/** The next question in the queue; or, after the start-of-call questions, today's day offered from the last. */
+function afterAsks(next: DialogState, effects: Effect[], ask: PendingAsk, rest: PendingAsk[]): Step {
   if (rest.length) return { state: { ...next, mode: 'CONFIRM_ASK', asks: rest }, effects: [...effects, askEffect(next, rest[0]), LISTEN] };
-  // The start-of-call questions are done: now today's day, offered from the last one.
   const again = START_ASKS.has(ask.kind) ? repeatCandidate(next) : undefined;
   if (again) return { state: { ...next, mode: 'CONFIRM_REPEAT', draft: again }, effects: [...effects, repeatQuestion(next, again), LISTEN] };
-  return { state: next, effects: [...effects, LISTEN] };
+  return { state: { ...next, mode: 'AWAIT_COMMAND', asks: undefined }, effects: [...effects, LISTEN] };
 }
 
 function hangup(state: DialogState, now: string, key: ReplyKey): Step {
@@ -1471,6 +1512,8 @@ function command(state: DialogState, p: ParseResult, text: string, now: string):
       return helplineCase(s, p);
     case 'SET_BUILDER':
       return builderAsk(s, p);
+    case 'SET_SKILL':
+      return setSkill(s, p.fields.skill ?? 'unskilled');
     case 'SET_PIN':
       return { state: { ...s, mode: 'NEW_PIN', pendingPin: undefined }, effects: [say(s, 'askNewPin'), LISTEN] };
     case 'WORKDAYS': {

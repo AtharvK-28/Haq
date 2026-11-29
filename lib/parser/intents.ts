@@ -71,6 +71,9 @@ export function detectIntent(tokens: Token[], question: boolean, ctx: ParseConte
   // ("do" in "what do I tell" is a number word, so money words decide, not the count of numbers)
   if (has('HELPLINE') && !has('COMPLAINT') && !has('HEARING') && !has('TAY') && !has('MILE') && !has('DIYE')) return 'HELPLINE';
 
+  // "Main mistri hoon" / "मी हेल्पर आहे": the skill level, said on its own (not "Ramesh mistri ke saath kaam kiya").
+  if ((has('SKILLED') || has('SEMISKILLED') || has('UNSKILLED')) && nums === 0 && tokens.length <= 6 && !has('KAAM') && !has('KIYA') && !has('MILE') && !has('DIYE') && !has('TAY')) return 'SET_SKILL';
+
   // "Ramesh ki site Lodha builder ki hai": who owns the site. Only as a statement on its own.
   const plainStatement = nums === 0 && !has('KAAM') && !has('KIYA') && !has('MILE') && !has('DIYE') && !has('TAY') && !has('INJURY') && !has('KAHAN') && !has('KITNA') && !has('COMPLAINT');
   if (plainStatement && extractBuilder(tokens, ctx.contractors)) return 'SET_BUILDER';

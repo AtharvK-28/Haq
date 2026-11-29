@@ -20,6 +20,12 @@ const HI = {
   caseBuilder: { deva: 'साइट {builder} की है।', roman: 'Site {builder} ki hai.' },
   caseProof: { deva: 'मेरे पास हर दिन का रिकॉर्ड है, आवाज़ से दर्ज और सील किया हुआ।', roman: 'Mere paas har din ka record hai, awaaz se darj aur seal kiya hua.' },
   caseNumber: { deva: 'इंडिया लेबरलाइन का नंबर: 1800 833 9020, कॉल मुफ़्त है।', roman: 'India Labourline ka number: 1800 833 9020, call muft hai.' },
+  skillQ: {
+    deva: 'एक बात बताइए: आप मिस्त्री हैं या हेल्पर? सरकारी न्यूनतम रेट इसी से तय होता है।',
+    roman: 'Ek baat bataiye: aap mistri hain ya helper? Sarkari nyuntam rate isi se tay hota hai.',
+  },
+  skillSaved: { deva: 'लिख लिया: {skill}। अब आपके हर दिन का मिलान सरकारी रेट {min} रोज़ से होगा।', roman: 'Likh liya: {skill}. Ab aapke har din ka milaan sarkari rate {min} roz se hoga.' },
+  skillLater: { deva: 'ठीक है। कभी भी बोलिए: मैं मिस्त्री हूँ, या मैं हेल्पर हूँ।', roman: 'Theek hai. Kabhi bhi boliye: main mistri hoon, ya main helper hoon.' },
   builderQ: { deva: '{contractor} ठेकेदार की साइट {builder} की है। सही है?', roman: '{contractor} thekedaar ki site {builder} ki hai. Sahi hai?' },
   builderSaved: {
     deva: 'लिख लिया। शिकायत पत्र में यह नाम आएगा: ठेकेदार पैसे न दे, तो बिल्डर की ज़िम्मेदारी है।',
@@ -468,6 +474,12 @@ const MR: Record<ReplyKey, Bilingual> = {
   caseBuilder: { deva: 'साइट {builder} ची आहे।', roman: 'Site {builder} chi aahe.' },
   caseProof: { deva: 'माझ्याकडे रोजचा रेकॉर्ड आहे, आवाजात नोंदवलेला आणि सील केलेला।', roman: 'Majhyakade rojcha record aahe, aavajat nondavlela ani seal kelela.' },
   caseNumber: { deva: 'इंडिया लेबरलाइनचा नंबर: 1800 833 9020, फोन मोफत आहे।', roman: 'India Labourline cha number: 1800 833 9020, phone mofat aahe.' },
+  skillQ: {
+    deva: 'एक सांगा: तुम्ही मिस्त्री (गवंडी) आहात की हेल्पर? सरकारी किमान दर त्यावरून ठरतो।',
+    roman: 'Ek sanga: tumhi mistri (gavandi) aahat ki helper? Sarkari kiman dar tyavarun tharto.',
+  },
+  skillSaved: { deva: 'लिहून घेतलं: {skill}। आता तुमच्या प्रत्येक दिवसाची तुलना सरकारी दर {min} रोज याशी होईल।', roman: 'Lihun ghetla: {skill}. Aata tumchya pratyek divasachi tulana sarkari dar {min} roj yashi hoil.' },
+  skillLater: { deva: 'ठीक आहे। कधीही सांगा: मी मिस्त्री आहे, किंवा मी हेल्पर आहे।', roman: 'Theek aahe. Kadhihi sanga: mi mistri aahe, kinva mi helper aahe.' },
   builderQ: { deva: '{contractor} ठेकेदाराची साइट {builder} ची आहे। बरोबर आहे?', roman: '{contractor} thekedarachi site {builder} chi aahe. Barobar aahe?' },
   builderSaved: {
     deva: 'लिहून घेतलं। तक्रार अर्जात हे नाव येईल: ठेकेदाराने पैसे दिले नाहीत, तर बिल्डरची जबाबदारी आहे।',
@@ -915,6 +927,9 @@ const EN_TEXT: Record<ReplyKey, string> = {
   caseProof: 'I have a record of every day, confirmed by voice and sealed.',
   caseNumber: 'India Labourline: 1800 833 9020, the call is free.',
   caseNothing: 'Nothing is owed to you right now. India Labourline: 1800 833 9020.',
+  skillQ: 'One question: are you a skilled worker, like a mason, or a helper? The legal minimum depends on it.',
+  skillSaved: 'Saved: {skill}. Your days are now compared with the legal minimum of {min} a day.',
+  skillLater: 'Okay. Any time, say: I am a mason, or I am a helper.',
   builderQ: 'Contractor {contractor}’s site belongs to {builder}. Is that right?',
   builderSaved: 'Saved. This name goes on the complaint letter: if the contractor doesn’t pay, the builder must.',
   builderNo: 'Okay, not saved.',

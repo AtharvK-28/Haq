@@ -16,7 +16,7 @@ export type Keyword =
   | 'KAHAN' | 'KAB' | 'ENTRY' | 'LANGNAME' | 'HELP' | 'HALF' | 'OVERTIME' | 'HOURS'
   | 'SHOULD' | 'KAISA' | 'TRUST' | 'RATE' | 'NAKA' | 'SARKARI' | 'GHAR' | 'SEND' | 'WITNESS' | 'THERE' | 'YOJANA'
   | 'GANG' | 'HABIT' | 'KISDIN' | 'MAANG' | 'BAAT' | 'LOG' | 'CHAI' | 'SMS' | 'PAKKI' | 'CLAIM' | 'HEARING' | 'CLOSED' | 'GOAL' | 'SAVED' | 'GULLAK' | 'WITHDRAW'
-  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE' | 'BUILDER';
+  | 'SQFT' | 'RFT' | 'PER' | 'HELPLINE' | 'BUILDER' | 'SKILLED' | 'SEMISKILLED' | 'UNSKILLED';
 
 export type Token =
   | { kind: 'kw'; kw: Keyword; raw: string }
@@ -158,6 +158,10 @@ kw('RFT', 'rft');
 kw('PER', 'per प्रति prati');
 // The principal employer: "Lodha builder ki site hai", "the site belongs to Godrej"
 kw('BUILDER', 'builder बिल्डर बिल्डरची बिल्डरचा बिल्डरकी company कंपनी कंपनीची developer डेवलपर डेव्हलपर belongs owns');
+// The skill level the legal minimum depends on: "main mistri hoon", "मी हेल्पर आहे", "I'm a mason"
+kw('SKILLED', 'mistri मिस्त्री मिस्तरी mistry kaarigar karigar कारीगर गवंडी gavandi mason carpenter सुतार sutar बढ़ई badhai painter पेंटर plumber प्लंबर electrician इलेक्ट्रीशियन इलेक्ट्रिशियन welder वेल्डर fitter फिटर tiler skilled कुशल kushal');
+kw('SEMISKILLED', 'semiskilled अर्धकुशल ardhkushal');
+kw('UNSKILLED', 'helper हेल्पर हेल्परच beldar बेलदार बिगारी bigari labourer coolie कुली unskilled अकुशल akushal');
 // India Labourline: "helpline pe kya bolun?"
 kw('HELPLINE', 'helpline हेल्पलाइन हेल्पलाईन labourline लेबरलाइन लेबरलाईन helplinela हेल्पलाइनला हेल्पलाईनला लेबरलाइनला helplinevar हेल्पलाइनवर');
 
@@ -224,6 +228,7 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\bkya kya kar sakte ho\b|\bkya kar sakte ho\b|क्या क्या कर सकते हो|क्या कर सकते हो|काय काय करू शकता|काय करू शकता|\bwhat can you do\b/g, 'madad'],
   [/\bper day\b|\ba day\b|\beach day\b|\bevery day\b/g, 'roz'],
   [/\blabou?r line\b|लेबर लाइन|लेबर लाईन|\bhelp line\b|हेल्प लाइन/g, 'helpline'],
+  [/\bsemi[ -]?skilled\b|अर्ध[ -]कुशल|\bardh[ -]?kushal\b|\baadha mistri\b|आधा मिस्त्री/g, 'semiskilled'],
   [/\brunning (foot|feet|fut|phoot)\b|\br\.?\s?ft\b|रनिंग (फुट|फूट|फीट)/g, 'rft'],
   [/\bsq\.?\s?(ft|feet|foot)\b|\bsquare (foot|feet|fit|fut|phoot)\b|स्क्वेयर (फुट|फूट|फीट)|स्क्वायर (फुट|फूट|फीट)|स्क्वेअर (फुट|फूट|फीट)|स्क्वेर (फुट|फूट|फीट)|चौरस (फुट|फूट|फीट)|वर्ग (फुट|फूट|फीट)|\bchauras (foot|fut|phoot)\b/g, 'sqft'],
 ];

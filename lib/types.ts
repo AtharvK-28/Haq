@@ -31,7 +31,14 @@ export interface Worker {
   escalated?: Record<string, number>;
   /** The peshgi question, per contractor id: the date it was last asked (asked again after 30 days). */
   peshgiAsked?: Record<string, string>;
+  /** Helper, semi-skilled or skilled (mistri): which legal minimum applies. */
+  skill?: Skill;
+  /** When "mistri hain ya helper?" was last asked (asked again after 30 days, until answered). */
+  skillAsked?: string;
 }
+
+/** The skill level the legal minimum wage depends on. */
+export type Skill = 'unskilled' | 'semiskilled' | 'skilled';
 
 /** "Imran bhi wahan tha": a co-worker is asked, on their own next call, to confirm a day. */
 export interface WitnessRequest {
@@ -218,6 +225,8 @@ export type Intent =
   | 'HELPLINE'
   /** "Ramesh ki site Lodha builder ki hai": who owns the site (the principal employer). */
   | 'SET_BUILDER'
+  /** "Main mistri hoon" / "मी हेल्पर आहे": the skill level the legal minimum depends on. */
+  | 'SET_SKILL'
   | 'LOG_WORK'
   | 'LOG_PAYMENT'
   | 'ASK_BALANCE'
@@ -294,6 +303,8 @@ export interface ParseFields {
   office?: ComplaintOffice;
   /** SET_BUILDER: the builder or company named. */
   builder?: string;
+  /** SET_SKILL: the level said. */
+  skill?: Skill;
   /** GOAL_SET: the festival it is for. */
   label?: string;
   /** SAVE: money taken out of the gullak. */
