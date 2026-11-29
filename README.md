@@ -1,14 +1,73 @@
-# मज़दूरी हिसाब · Mazdoori Hisaab
+# मज़दूरी हिसाब · Mazdoori Hisaab (Haq)
 
-**A voice-only wage diary for India's daily-wage workers.** A worker says one sentence at the end of the day:
-
-> *"Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile."*
-
-The app reads it back (*"Aaj, Ramesh thekedaar, Borivali site. 650 tay, 200 mile, 450 baaki. Sahi hai?"*), saves it only after a spoken **"haan"**, and answers *"Ramesh ka kitna baaki hai?"* at any time. When a contractor won't pay, *"record banao"* produces a dated, printable record a union or labour helpline can act on.
-
+**A wage diary for India's daily-wage workers that is used entirely by speaking.**
 Built for **India Runs on Voice** (Scaler × Wispr), Round 2 · Theme: Livelihoods and small business.
 
-**Runs with no API keys and no `.env` file.** The built-in rule parser is the main path; an LLM is an optional upgrade.
+A construction worker is hired by word of mouth and paid in cash. When the contractor says "I'll pay next week", it is the worker's memory against his. Unions and helplines can get wages paid, but they need dates and amounts, and many workers can't read or write them down. So the worker says one sentence at the end of the day:
+
+> *"Aaj Ramesh thekedaar ki Borivali site pe kaam kiya, 650 tay hua, 200 mile."*
+> (Worked at Ramesh's Borivali site today, 650 agreed, 200 received.)
+
+The app reads it back, *"…650 tay, 200 mile, 450 baaki. Sahi hai?"*, and keeps it only when the worker says **"haan"** (yes).
+
+| Say it | Hear it back, then "haan" | A diary that adds up | A file others can act on |
+|---|---|---|---|
+| ![Call screen with one mic button and what is owed](docs/screenshots/1-call.png) | ![The read-back waiting for a spoken yes](docs/screenshots/2-read-back.png) | ![Month calendar: green paid, red outline unpaid](docs/screenshots/3-diary.png) | ![Claim file with what to say to the helpline](docs/screenshots/4-claim.png) |
+
+## Try it in 60 seconds
+
+No API keys, no accounts, no `.env`.
+
+```bash
+git clone https://github.com/AtharvK-28/Haq.git && cd Haq
+docker compose up --build        # about 4 minutes the first time
+```
+
+1. Open **http://localhost:3000** in **Chrome**. Press the mic. Say **"nahi"** to the first two questions.
+2. The call offers the last day again: *"Aaj bhi Ramesh thekedaar ke yahan kaam kiya…?"* Say **"haan"**, then **"do sau"** (200), then **"haan"**. That is a day's wage recorded.
+3. Say **"Ramesh ka kitna baaki hai?"** (how much does Ramesh owe?).
+4. Say **"helpline pe kya bolun?"** The app reads out the worker's case for a labour helpline, and opens the file behind it.
+
+No microphone, or not Chrome? Press **लिखें / Type** and type the same words: it is the same parser and the same conversation. Every feature is one click away at **http://localhost:3000/demo**. All people, contractors and the union in the demo are fictional.
+
+## Why it has to be voice
+
+- Many of its users can't comfortably read or type. With no voice, the product has no users.
+- Wage deals are made by mouth and argued by mouth. The read-back lets someone who can't read check their own record.
+- A call is the one technology every worker already uses. The same conversation also runs on Telegram, and over an ordinary phone call through a Twilio-compatible webhook.
+
+## What we will not compromise on
+
+| Rule | How it is kept |
+|---|---|
+| **No work day or payment is saved without a spoken "haan"** | The conversation is a pure reducer (`lib/dialog/machine.ts`); the server refuses unconfirmed entries. |
+| **The contractor is never contacted** | There is no code path that messages one. A worker at a naka can lose tomorrow's work for complaining. |
+| **The record can't be quietly changed** | Every entry is sealed into a SHA-256 chain. Undo adds a cancelling entry; nothing is edited. Anyone with the code can check it at `/verify`, which shows only a summary. |
+| **The worker owns it** | Records stay on the machine that runs the app (speech itself is recognised by Chrome; see below). Sharing is the worker's act. Others see counts, never names, and only above a minimum group size. |
+| **It works with nothing** | No keys, no native dependencies, no database. The parser is rules; an LLM is optional and never required. It works without signal and syncs later. |
+
+## What's in it
+
+- **Any way of being paid:** by the day, half day, overtime, by the square foot, or a whole job at one price (*theka*), with advances, cuts, promises and bank-SMS payments.
+- **Hindi, Marathi and English,** mixed freely, with free offline Hindi and Marathi voices ([Piper](https://huggingface.co/rhasspy/piper-voices)).
+- **Help for those who struggle:** one question at a time for new workers; silence is helped, not cut off; every line can be heard; bigger and darker letters.
+- **What gets wages paid:** a complaint letter, a labour-office claim file, the builder's name, and what to say to [India Labourline](https://aajeevika.org/what-we-do-program/) (1800-833-9020, free), where counsellors phone employers. Aajeevika Bureau reports 57,000 cases registered, 22,000 resolved and ₹70 crore recovered as of June 2026.
+- **Strength together:** co-workers vouching, the going rate at the naka, a private "sab milke" complaint that opens only when three agree, and a union console.
+- **Also:** 90-day proof for the welfare board, the legal minimum by skill, a warning when an advance stops shrinking (debt bondage), a savings goal, and an evening reminder.
+
+Every feature, with the words to say: [Demo script](#demo-script-prd-4) and the tables after it.
+
+## How it is built
+
+Next.js 14 and TypeScript (strict). `lib/parser` turns speech into facts; `lib/dialog` decides what to say; both are pure functions with no browser or server in them, which is why the same conversation runs in the app, on Telegram and on a phone line. **580 tests** (`npm test`). See [Architecture](#architecture), including what happens if each dependency fails.
+
+## What is not proven yet
+
+- **Not piloted.** It has not been used by workers on a real site. Speech was developed with typed and simulated input as well as a microphone; noisy sites and dialects such as Bhojpuri are untested.
+- **Speech leaves the device.** In this prototype Chrome's speech recognition sends the audio to Google to turn it into text (Telegram voice notes go to Telegram, and to Sarvam if a key is set). The recogniser sits behind one small wrapper, so an on-device or Indian-hosted one can replace it.
+- **The phone line** has been tested with simulated calls only, not a real number.
+- **A self-recorded log is not legal proof.** It is dated evidence for a union, helpline or labour office to use.
+- **Minimum wages and law:** the wage figures come from HR sites and are unverified. The laws cited (Code on Wages, 2019, s. 17; OSH Code, 2020) were read from secondary copies. Check both before relying on them.
 
 ---
 
@@ -179,7 +238,7 @@ These use what no one else has: many workers' sealed wage records, in one place,
 | Diary or `/year` → **Make a hisaab card** | **Hisaab card**: one portrait image drawn on the phone (the brick wall, days worked, what is still owed, the verification code; no phone number), shared to WhatsApp through the phone's share sheet or downloaded. Colours come from the design tokens at runtime. |
 | Any paper, or the hisaab card → **scan the QR** | **A QR code on every paper**: the record, claim file, complaint letter, statement and hisaab card carry a QR that opens `/verify` with the code filled in and checks it at once. An officer or union worker scans the printout instead of typing the code. Drawn in-app from the design tokens (`lib/qr.ts`, pure JS, error correction M so a creased printout still scans). |
 | Diary → **the month calendar** | **The diary as a calendar**: every day of the month at a glance. Green when worked and paid, red outline when worked but unpaid, grey when no work was found, with a dot for a promise falling due and for an injury, a cut or an agreement. Tap a day to see what was said that day; page back through earlier months. Unpaid amounts use the same oldest-first allocation as the balance, so the month totals always add up to what is owed (`lib/calendar.ts`). |
-| Papers, the complaint letter, the claim file (or the day-30 reply on a call) | **Who gets the money back: India Labourline.** A free helpline (1800 833 9020, run by Aajeevika Bureau and the Working Peoples' Charter, based in Mumbai) whose counsellors phone the employer and settle unpaid wages; it reports about 21,000 cases and ₹21 crore recovered by June 2024. A card with a tap-to-call button and a line to hear sits on the papers while money is owed, the letter offers it as a recipient, papers sent into Telegram carry the call link, and after the claim file is made the voice says the number, digit by digit ("एक आठ शून्य शून्य…") so it can be dialled while listening. Calling is always the worker's choice; the app never calls anyone. Hours ("usually Monday to Saturday, 8 am to 6 pm") come from one news report (`lib/helpline.ts`). |
+| Papers, the complaint letter, the claim file (or the day-30 reply on a call) | **Who gets the money back: India Labourline.** A free helpline (1800 833 9020, run by Aajeevika Bureau and the Working Peoples' Charter, based in Mumbai) whose counsellors phone the employer and settle unpaid wages; Aajeevika Bureau reports 57,000 cases registered, 22,000 resolved and ₹70 crore recovered as of June 2026. A card with a tap-to-call button and a line to hear sits on the papers while money is owed, the letter offers it as a recipient, papers sent into Telegram carry the call link, and after the claim file is made the voice says the number, digit by digit ("एक आठ शून्य शून्य…") so it can be dialled while listening. Calling is always the worker's choice; the app never calls anyone. Hours ("usually Monday to Saturday, 8 am to 6 pm") come from one news report (`lib/helpline.ts`). |
 | A complaint letter or claim file while wages are held back | **The law, in the letter.** Since 21 November 2025 the Code on Wages, 2019 is in force, and section 17 says a worker engaged on a daily basis is paid at the end of the shift. The letter now says so, with how many days the wages have been held ("…section 17… My wages have been held back for 33 days."), in Hindi, Marathi and English, and only for unpaid day wages (not lump-sum or by-the-foot work). The section was read from secondary copies of the Act (the official sites refused automated reads); check it against the Gazette before relying on it. |
 | A complaint letter or claim file | **The builder's name.** Under the OSH Code, 2020, when a contractor doesn't pay, the principal employer (the builder or company whose site it is) must, and recovers it from the contractor; a helpline counsellor needs that name to make the call. While money is owed, the letter says so and points to a labelled line, "Builder / company that owns the site (principal employer):", which can be typed into on screen or filled in by hand on the printout (also on the claim file and on papers sent in Telegram). It can also be said on a call (see the builder row below). |
 | "Aaj Ramesh ki site pe 200 square foot tile lagaya, 15 rupaye foot, 1000 mile" | **Piece rate (by the square foot).** Tilers, painters and plasterers are paid for area, and measurement is where their disputes start. The measure, its unit (square foot, or running foot when said) and the rate are heard in Hindi, Marathi and English ("300 फ़ुट, 12 रुपये फ़ुट के हिसाब से", "250 चौरस फूट, फुटाला 18 रुपये", "400 sq ft at 10 rupees per foot", "20 ka foot", "rate 25"); the wage is measure × rate unless a total is said, and it is read back first: "…200 स्क्वेयर फ़ुट, 15 रुपये फ़ुट। 3,000 तय, 1,000 मिले, 2,000 बाकी। सही है?". Saved only on "haan", with the measure and rate sealed into the entry (changing either breaks the seal), shown in the diary and on the letter's table ("Borivali · 200 sq ft × ₹15"). A piece job is not compared with a day rate or flagged as unusually high. Correcting the wage drops a measure that no longer matches it. A measure said over several days stays in the transcript only. |
@@ -318,6 +377,7 @@ For a deployed server instead of polling: `https://api.telegram.org/bot<token>/s
 ## Privacy
 
 - The contractor is never contacted. Nothing is ever sent to anyone; the worker decides when to share a record.
+- **Speech recognition is Chrome's**, which sends audio to Google; nothing else about the record goes with it. Typing avoids it.
 - Data stays in `data/` on the machine running the app (gitignored). The original audio of each confirmed entry is kept as the worker's own proof.
 - Sharing a record only happens when the worker presses Share on the record page.
 - The Piper voice service runs on the same machine as the app; reply text never leaves it.

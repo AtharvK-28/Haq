@@ -3,7 +3,7 @@
 //
 // India Labourline (run by Aajeevika Bureau and the Working Peoples' Charter, based in Mumbai):
 // toll-free 1800 833 9020, Monday to Saturday, 8 am to 6 pm, counsellors who speak Hindi and
-// Marathi among others. Reported: about 21,000 cases and ₹21 crore recovered by June 2024.
+// Marathi among others. Aajeevika Bureau, June 2026: 57,000 cases registered, ₹70 crore recovered.
 // Checked November 2026 against workingpeoplescharter.in, aajeevika.org and news reports; the
 // hours come from one report, so the paper says "usually".
 //
